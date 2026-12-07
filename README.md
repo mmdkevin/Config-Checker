@@ -1,12 +1,12 @@
 <div dir="rtl">
 
-# Config-Checker v2.0
+# Config-Checker v2.1
 
-نصب و مدیریت خودکار داشبورد مانیتورینگ کانفیگ‌های VPN بر پایه [Xray Checker](https://github.com/kutovoys/xray-checker). منوی مدیریتی انگلیسی و داشبورد دو زبانه فارسی/انگلیسی.
+نصب و مدیریت خودکار [Xray Checker](https://github.com/kutovoys/xray-checker) با قالب اصلی داشبورد، پشتیبانی از زبان فارسی و انگلیسی، گواهی SSL و منوی مدیریتی ساده.
 
 ## نصب و مدیریت
 
-پیش‌نیاز: Ubuntu/Debian با systemd، دسترسی root، دامنه با DNS صحیح و دسترسی اینترنتی به پورت‌های 80 و 443. برای صدور اولیه SSL، مسیر HTTP چالش Let's Encrypt باید در دسترس باشد. ابتدا محتوای اسکریپت را بررسی کنید.
+پیش‌نیاز: Ubuntu/Debian با systemd، دسترسی root، دامنه با DNS صحیح، دسترسی اینترنتی و باز بودن پورت‌های 80 و 443. ابتدا محتوای اسکریپت را بررسی کنید.
 
 </div>
 
@@ -16,7 +16,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main
 
 <div dir="rtl">
 
-گزینه Install را انتخاب کنید. دامنه، سابسکریپشن، رمز، ایمیل SSL، نوع دسترسی و فوتر پرسیده می‌شوند. بعد از نصب، منو با دستور زیر باز می‌شود:
+برای نصب جدید گزینه Install را انتخاب کنید. دامنه، لینک اشتراک، رمز، ایمیل SSL، نوع دسترسی و فوتر پرسیده می‌شوند. بعد از نصب با دستور زیر منو باز می‌شود:
 
 </div>
 
@@ -24,56 +24,53 @@ bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main
 config-checker
 ```
 
-<div dir="rtl">
-
-## منو
-
-</div>
+## Management menu
 
 ```text
 1) Install
 2) Uninstall
 3) Manage
    ├─ Subscription
+   │  ├─ Change Subscription
+   │  └─ Refresh Interval
    ├─ Dashboard
+   │  ├─ Change Username
+   │  ├─ Change Password
+   │  └─ Public / Private
    ├─ SSL & Domain
+   │  ├─ Change Domain
+   │  └─ Issue SSL
    ├─ Restart
-   ├─ Logs
-   └─ Status
-4) Settings
-   ├─ Monitoring
-   └─ Network Mode
+   └─ Logs
+4) Monitoring
+   ├─ Check Interval
+   └─ Check Method
 5) Appearance
-   ├─ Dashboard title
-   ├─ Logo (PNG)
-   ├─ Favicon (ICO)
-   ├─ Footer
-   ├─ Default color theme
-   └─ Reset appearance
+   ├─ Dashboard Title
+   ├─ Footer Settings
+   └─ Default Theme
 0) Exit
 ```
 
 <div dir="rtl">
 
-## مهاجرت از نسخه اول
+## مهاجرت از نسخه‌های قبلی
 
-نیازی به حذف نسخه قبلی نصب‌شده با همین اسکریپت نیست. دستور نصب مستقیم را اجرا کنید و پیام مهاجرت را تأیید کنید. نسخه دوم از تنظیمات قبلی در مسیر `/opt/config-checker` نسخه پشتیبان خصوصی تهیه می‌کند، فایل محیط، دامنه، گواهی SSL، شبکه و ایمیج موجود را حفظ می‌کند و قالب داشبورد را جایگزین می‌کند. مقادیر قابل مدیریت نسخه اول منتقل می‌شوند؛ تغییرات دستی خارج از ساختار استاندارد Compose ممکن است نیاز به ادغام دستی داشته باشند. اگر قالب سفارشی دیگری وجود داشته باشد، مهاجرت متوقف می‌شود. در صورت شکست تست سلامت یا احراز هویت Metrics، اسکریپت تلاش می‌کند تنظیمات قبلی را بازگرداند. مسیر پشتیبان در ترمینال نمایش داده می‌شود. آن را عمومی نکنید.
+اگر نسخه قبلی همین اسکریپت نصب است، فایل جدید `install.sh` را در مخزن جایگزین کنید و دستور نصب تک‌خطی بالا را اجرا کنید. پیام بازگرداندن ظاهر اصلی را تأیید کنید. نیازی به Uninstall نیست. اسکریپت تنظیمات، دامنه، SSL و ایمیج موجود را نگه می‌دارد؛ فایل‌های فعلی در پوشه خصوصی `/var/tmp/cc-native-backup.*` پشتیبان‌گیری می‌شوند. قالب بازطراحی‌شده قبلی از مسیر `custom/index.html` حذف می‌شود و در صورت شکست بررسی‌ها، اسکریپت تلاش می‌کند تنظیمات قبلی را بازگرداند. قالب HTML ناشناس بازنویسی نمی‌شود. سفارشی‌سازی‌های خارج از ساختار استاندارد ممکن است نیاز به بررسی دستی داشته باشند.
 
-## داشبورد
+## زبان و ظاهر داشبورد
 
-دکمه FA/EN جهت صفحه و زبان برچسب‌های رابط را تغییر می‌دهد؛ انتخاب در مرورگر ذخیره می‌شود. نام کانفیگ‌ها از سابسکریپشن می‌آیند و ترجمه نمی‌شوند. قالب اختصاصی شامل جستجو، آمار آنلاین/آفلاین، پینگ، پوسته روشن/تاریک و تازه‌سازی دوره‌ای است. گزینه Appearance فوتر، عنوان، لوگوی PNG و favicon با فرمت ICO را مدیریت می‌کند. فایل لوگو یا favicon باید روی VPS باشد. تنظیمات ظاهری پیش‌فرض بر انتخاب ذخیره‌شده مرورگر اولویت ندارد.
+قالب پیش‌فرض خود ایمیج Xray Checker نمایش داده می‌شود. هیچ قالب HTML جدیدی جایگزین آن نمی‌شود. Nginx فقط دو فایل JavaScript محلی را به صفحه اضافه می‌کند؛ فایل زبان، دکمه FA/EN را کنار کنترل‌های بالای صفحه قرار می‌دهد و برچسب‌های شناخته‌شده را ترجمه می‌کند. ترتیب کارت‌ها، استایل‌ها و قابلیت‌های اصلی تغییر نمی‌کنند. جهت کلی چیدمان حفظ می‌شود و متن فارسی به‌صورت طبیعی راست‌به‌چپ نمایش داده می‌شود. انتخاب زبان در مرورگر ذخیره می‌شود. نام کانفیگ‌ها ترجمه نمی‌شود. گزینه‌های ظاهر فقط عنوان، فوتر و پوسته پیش‌فرض را تغییر می‌دهند. پوسته پیش‌فرض برای مرورگر بدون انتخاب قبلی در نظر گرفته شده و به رفتار کنترل پوسته نسخه اصلی وابسته است. در حالت معمول، نام پروژه و لینک سورس اصلی در این README و مسیر `/source` باقی می‌مانند.
 
-## امنیت و حذف
+## شبکه و امنیت
 
-سابسکریپشن و رمز در `.env` با دسترسی محدود root ذخیره می‌شوند. Host Network پیش‌فرض است و Metrics روی localhost قرار دارد؛ در Bridge فقط پورت 2112 روی loopback میزبان منتشر می‌شود. API و Metrics محافظت‌شده‌اند. روی میزبان مشترک، تداخل پورت‌ها و آدرس bind پورت‌های SOCKS داخلی را نیز بررسی کنید. لاگ‌ها ممکن است اطلاعات حساس داشته باشند.
+نصب جدید با Host Network انجام می‌شود تا مشکل دسترسی CDN در شبکه Bridge تکرار نشود. حالت شبکه نصب موجود در مهاجرت حفظ می‌شود. Metrics روی localhost قرار دارد و با رمز محافظت می‌شود. سابسکریپشن و رمز در `.env` با دسترسی محدود root ذخیره می‌شوند. روی میزبان مشترک، تداخل پورت‌ها و آدرس bind پورت‌های SOCKS داخلی را نیز بررسی کنید. لاگ‌ها و پشتیبان‌ها ممکن است اطلاعات حساس داشته باشند. گزینه Uninstall فقط سرویس مدیریت‌شده، سایت Nginx، فایل‌های پروژه و دستور محلی را حذف می‌کند؛ حذف گواهی، ایمیج و پشتیبان‌ها تأیید جداگانه دارد و سرویس‌های مشترک یا DNS حذف نمی‌شوند. تمدید SSL از طریق Certbot انجام می‌شود.
 
-Uninstall کانتینر، فایل‌ها و سایت Nginx مربوط به پروژه را حذف می‌کند. حذف گواهی، ایمیج و پشتیبان مهاجرت با تأیید جداگانه است؛ گواهی‌های دامنه‌های قبلی، سرویس‌های مشترک Docker/Nginx/Certbot و DNS عمداً حفظ می‌شوند. تنظیمات دامنه قبلی پس از تغییر موفق دامنه در صورت عدم استفاده می‌توانند جداگانه پاک شوند.
+در صورت مشکل SSL، DNS و دسترسی پورت 80 را بررسی کنید و از Manage → SSL & Domain → Issue SSL استفاده کنید. در نسخه جدید بررسی تزریق JavaScript و دسترسی به فایل‌های آن به تست‌های نصب اضافه شده است.
 
-در صورت شکست صدور SSL بعد از ساخت سایت HTTP، از Manage → SSL & Domain → Issue / retry SSL استفاده کنید. اگر نصب پیش از ساخت سایت Nginx شکست خورد، ابتدا علت را بررسی کنید؛ برای نصب تازه پس از یک نصب ناقص می‌توانید از Uninstall استفاده کنید. گزینه Update در منو وجود ندارد. اسکریپت بدون مجوز، مخزن یا سرور دیگری را تغییر نمی‌دهد.
+## محدوده تست
 
-## مجوز و اعتبار
-
-هسته رسمی Xray Checker تحت مجوز AGPL-3.0 است. این پروژه از ایمیج رسمی و قابلیت قالب سفارشی استفاده می‌کند و سورس هسته را تغییر نمی‌دهد. اعتبار و لینک سورس اصلی در این README و مسیر `/source` باقی می‌ماند. [Upstream source and license](https://github.com/kutovoys/xray-checker).
+سینتکس Bash، JavaScript و Python، اعتبارسنجی تنظیمات Nginx و تغییر زبان در یک صفحه آزمایشی Chromium بررسی شده‌اند. نسخه دقیق قالب بالادستی در این محیط قابل دریافت نبود؛ کامل بودن ترجمه تمام برچسب‌های نسخه واقعی و رفتار پوسته اصلی هنوز باید روی VPS آزمایشی تأیید شوند. اجرای Docker و صدور SSL واقعی در این محیط انجام نشده است.
 
 </div>
 
@@ -81,25 +78,19 @@ Uninstall کانتینر، فایل‌ها و سایت Nginx مربوط به پ�
 
 ## English
 
-Config-Checker v2.0 is a Bash deployment and management wrapper around the official Xray Checker image. It supports a single subscription, protected metrics, HTTPS through Nginx, host or bridge networking and a bilingual custom dashboard. The manager remains English; only the dashboard is bilingual.
+A compact English-language management script for the official Xray Checker Docker image, with the original dashboard retained and an additive Persian/English language control.
 
-### Install / open menu
+### Install / open manager
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh)
 config-checker
 ```
 
-Run as root on Debian/Ubuntu with systemd. The domain must resolve to the VPS and ACME HTTP challenges must be reachable. For a standard v1 managed installation, confirm the migration prompt to preserve subscription, credentials, domain, TLS and image while replacing the dashboard template. Custom modifications outside the managed Compose layout require manual review. A root-only backup is retained under `/var/tmp/cc-v1-backup.*`. The installer does not manage DNS or firewall rules.
+Run as root on Debian/Ubuntu with systemd. The domain must resolve to the VPS and HTTP ACME challenges must be reachable. For an existing managed v1 or v2 installation, run the remote script and confirm migration. It backs up configuration and the previous template, restores the embedded upstream UI, preserves credentials, domain, TLS and image, and attempts rollback if checks fail. No uninstall or image upgrade is required.
 
-Direct commands: `config-checker install`, `config-checker uninstall`, `config-checker status`, `config-checker logs`, `config-checker restart`. Legacy `--brand` and `--ssl` flags are retained. No Update menu is included.
+The manager exposes only the options listed above. A single subscription is supported. New installs use host networking with loopback metrics binding; existing network configuration is preserved. TLS renewal is automatic through Certbot. Direct commands: `config-checker install`, `config-checker uninstall`, `config-checker restart`, `config-checker logs`. Legacy `--brand` and `--ssl` remain shortcuts for the approved actions.
 
-The FA/EN control stores language preference in browser local storage and switches RTL/LTR; node names remain unchanged. The new dashboard includes summary counts, search, latency, theme selection and 30-second refresh. Appearance accepts local PNG logos and ICO favicons (up to 2 MiB), custom title, theme defaults and original/custom/hidden footer.
+The upstream embedded HTML, CSS and application logic remain in place. Nginx inserts two local JavaScript assets into the native HTML head. Localization translates recognized UI text and stores the language preference without changing the native grid or replacing the page. Custom title, footer and default theme are optional. Theme defaults rely on the upstream theme preference mechanism. Unrecognized or version-specific labels may remain English. Real-image/browser verification is still required; Bash/JS/Python syntax, Nginx config and a Chromium DOM fixture were tested. Browser storage was simulated in the fixture because navigation is restricted in this environment.
 
-Uninstall removes the managed container, site, local command and project files; certificate, unused image and recorded migration backup removal are optional. Shared packages and prior-domain certificates are not automatically deleted. Secrets and debug logs must not be shared. Check internal SOCKS bind addresses when using host networking. If certificate issuance fails, use the SSL retry option after fixing DNS/HTTP access.
-
-Upstream: [kutovoys/xray-checker](https://github.com/kutovoys/xray-checker), AGPL-3.0. Custom dashboard built using the [documented template interface](https://xray-checker.kutovoy.dev/configuration/web-customization/); upstream source is unmodified.
-
-### Validation scope
-
-Bash syntax, generated host/bridge YAML, branding JavaScript syntax and Go template rendering with sample data were checked. Real Docker/Nginx/Certbot deployment and the actual upstream image have not been tested in this environment. Test on a staging VPS before production deployment.
+Upstream: [kutovoys/xray-checker](https://github.com/kutovoys/xray-checker) (AGPL-3.0). The engine and embedded template are not modified; this wrapper adds external localization and management. Original source is also linked at `/source` on the deployed site.

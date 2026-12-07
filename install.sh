@@ -16,8 +16,8 @@ ask(){ local label=$1 default=${2:-} answer; read -r -p "$label${default:+ [$def
 secret(){ local answer; read -r -s -p "$1: " answer </dev/tty || exit 1; printf '\n' >/dev/tty; printf '%s' "$answer"; }
 compose(){ env -u SUBSCRIPTION_URL -u METRICS_PASSWORD -u WEB_PUBLIC -u METRICS_USERNAME -u PROXY_CHECK_METHOD -u PROXY_CHECK_INTERVAL -u PROXY_TIMEOUT -u PROXY_STATUS_CHECK_URL -u PROXY_IP_CHECK_URL -u PROXY_DOWNLOAD_URL -u PROXY_DOWNLOAD_TIMEOUT -u SUBSCRIPTION_UPDATE_INTERVAL -u LOG_LEVEL -u XRAY_LOG_LEVEL docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$DIR/.env" "$@"; }
 health(){ local i; for ((i=0;i<60;i++)); do if curl -fsS --max-time 2 http://127.0.0.1:2112/health >/dev/null; then return; fi; sleep 2; done; echo 'Health check failed. Run docker compose logs in /opt/config-checker (redact secrets).' >&2; return 1; }
-# Config-Checker v2.0 — manager, upstream engine remains unchanged.
-VERSION=2.0.0
+# Config-Checker v2.0 — manager identity (compatible with previous releases).
+VERSION=2.1.0
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -103,42 +103,148 @@ YAML
  chmod 600 "$DIR/compose.yml"
 }
 image_current(){ awk '$1=="image:" {print $2; exit}' "$DIR/compose.yml"; }
-write_template(){
- cat > "$DIR/custom/index.html" <<'CC_TEMPLATE'
-<!doctype html>
-<html lang="en" dir="ltr">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{if .SubscriptionName}}{{.SubscriptionName}}{{else}}Server Status{{end}}</title>
-<link id="favicon" rel="icon" href="/favicon.ico">
-<style>
-:root{color-scheme:dark;--bg:#101114;--panel:#1b1d21;--line:#30333a;--text:#e9eaed;--muted:#a1a7b3;--green:#15d994;--red:#f87171;--accent:#5cc8ff}html[data-theme=light]{color-scheme:light;--bg:#f4f6fa;--panel:#fff;--line:#dce1ea;--text:#202735;--muted:#596477;--green:#087c54;--red:#b91c1c;--accent:#075eaa}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,Tahoma,sans-serif}main{max-width:1180px;margin:auto;padding:28px 20px}header,.toolbar,.node,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:24px}h1{font-size:clamp(22px,4vw,32px);margin:0;overflow-wrap:anywhere}button,input,a.control{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid var(--accent)}.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin-bottom:20px}.stat,.node{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}.stat strong{display:block;font-size:26px}.muted{color:var(--muted)}.good{color:var(--green)}.bad{color:var(--red)}.toolbar{justify-content:space-between;margin-bottom:16px}input{min-width:0;max-width:100%;width:300px}#nodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px}.node{justify-content:space-between;align-items:flex-start}.node-name{min-width:0;flex:1;overflow-wrap:anywhere}.dot{display:inline-block;width:9px;height:9px;border-radius:100%;background:currentColor;margin-inline-end:7px}.latency{font-weight:650;white-space:nowrap;direction:ltr;unicode-bidi:isolate}#cc-footer{text-align:center;border-top:1px solid var(--line);margin-top:32px;padding:20px;color:var(--muted)}#logo{max-height:42px;max-width:160px;object-fit:contain}a{color:var(--accent)}[hidden]{display:none!important}.statusline{margin:20px 0 0}.technical{font-size:12px;overflow-wrap:anywhere}html[dir=rtl] body{font-family:Tahoma,system-ui,sans-serif}
-</style>
-<script src="/static/cc-brand.js" defer></script>
-</head>
-<body><main>
-<header><div class="controls"><img id="logo" alt="" hidden><h1 id="brand-title" data-fallback="{{.SubscriptionName}}">{{if .SubscriptionName}}{{.SubscriptionName}}{{else}}Server Status{{end}}</h1></div><div class="controls"><button id="language" type="button" aria-label="Change language">FA</button><button id="theme" type="button" data-i18n="theme">Theme</button></div></header>
-<section class="summary" aria-label="Summary"><div class="stat"><span class="muted" data-i18n="total">Total</span><strong id="total">0</strong></div><div class="stat"><span class="good" data-i18n="online">Online</span><strong id="online" class="good">0</strong></div><div class="stat"><span class="bad" data-i18n="offline">Offline</span><strong id="offline" class="bad">0</strong></div></section>
-<div class="toolbar"><input id="search" type="search" placeholder="Search servers" aria-label="Search servers"><button id="refresh" type="button" data-i18n="refresh">Refresh</button></div>
-<div id="nodes">
-{{range .Endpoints}}<article class="node" data-online="{{if .Status}}1{{else}}0{{end}}"><div class="node-name"><div><bdi>{{.Name}}</bdi></div><div class="{{if .Status}}good{{else}}bad{{end}}"><span class="dot"></span><span data-i18n="{{if .Status}}online{{else}}offline{{end}}">{{if .Status}}Online{{else}}Offline{{end}}</span></div>{{if $.ShowServerDetails}}<div class="muted technical" dir="ltr">{{.ServerInfo}}</div>{{end}}{{if not $.IsPublic}}<a class="technical" href="{{.URL}}" data-i18n="details">Details</a>{{end}}</div><span class="latency {{if .Status}}good{{else}}muted{{end}}">{{if .Status}}{{formatLatency .Latency}}{{else}}—{{end}}</span></article>{{end}}
-</div><p id="empty" class="muted" data-i18n="empty" hidden>No matching servers</p><p class="muted statusline" id="status" role="status" data-i18n="auto">Auto-refresh every 30 seconds</p>
-<div id="cc-footer">Powered by Xray Checker</div>
-</main>
-<script>
-window.addEventListener('DOMContentLoaded',()=>{
-const $=id=>document.getElementById(id); const root=document.documentElement;
-const words={en:{total:'Total',online:'Online',offline:'Offline',theme:'Theme',refresh:'Refresh',search:'Search servers',empty:'No matching servers',auto:'Auto-refresh every 30 seconds',failed:'Refresh failed; showing last available results',details:'Details',title:'Server Status'},fa:{total:'تعداد کل',online:'آنلاین',offline:'آفلاین',theme:'تغییر پوسته',refresh:'بروزرسانی',search:'جستجوی سرورها',empty:'سروری پیدا نشد',auto:'بروزرسانی خودکار هر ۳۰ ثانیه',failed:'بروزرسانی ناموفق؛ آخرین وضعیت نمایش داده شده است',details:'جزئیات',title:'وضعیت سرورها'}};
-const load=(k,d)=>{try{return localStorage.getItem(k)||d}catch{return d}};const save=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
-const brand=window.CC_BRAND||{};let lang=load('cc-language','en')==='fa'?'fa':'en';let theme=load('cc-theme',brand.theme||'dark');let busy=false;
-function apply(){const w=words[lang];root.lang=lang;root.dir=lang==='fa'?'rtl':'ltr';root.dataset.theme=theme==='light'?'light':'dark';document.querySelectorAll('[data-i18n]').forEach(n=>{if(w[n.dataset.i18n])n.textContent=w[n.dataset.i18n]});$('language').textContent=lang==='fa'?'EN':'FA';$('search').placeholder=w.search;$('search').setAttribute('aria-label',w.search);$('brand-title').textContent=brand.title||$('brand-title').dataset.fallback||w.title;document.title=$('brand-title').textContent;const footer=$('cc-footer');footer.hidden=brand.footerMode==='hide';footer.textContent=brand.footerMode==='custom'?brand.footerText:(lang==='fa'?'ساخته‌شده با Xray Checker':'Powered by Xray Checker');if(brand.logo){$('logo').src='/static/cc-logo.png';$('logo').hidden=false}if(brand.favicon)$('favicon').href='/static/cc-favicon.ico';}
-function filter(){let count=0,on=0,visible=0;const q=$('search').value.toLocaleLowerCase();document.querySelectorAll('#nodes .node').forEach(n=>{count++;if(n.dataset.online==='1')on++;n.hidden=!n.querySelector('.node-name bdi').textContent.toLocaleLowerCase().includes(q);if(!n.hidden)visible++});$('total').textContent=count;$('online').textContent=on;$('offline').textContent=count-on;$('empty').hidden=visible!==0;}
-async function refresh(){if(busy)return;busy=true;try{const r=await fetch(location.href,{cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('HTTP '+r.status);const doc=new DOMParser().parseFromString(await r.text(),'text/html');const nodes=doc.getElementById('nodes');if(!nodes)throw Error('No status data');$('nodes').replaceChildren(...Array.from(nodes.children).map(n=>document.importNode(n,true)));$('status').dataset.i18n='auto';apply();filter()}catch{$('status').dataset.i18n='failed';apply()}finally{busy=false}}
-$('language').onclick=()=>{lang=lang==='en'?'fa':'en';save('cc-language',lang);apply()};$('theme').onclick=()=>{theme=theme==='light'?'dark':'light';save('cc-theme',theme);apply()};$('search').oninput=filter;$('refresh').onclick=refresh;apply();filter();setInterval(refresh,30000);
-});
-</script></body></html>
-CC_TEMPLATE
- chmod 644 "$DIR/custom/index.html"
+write_native_assets(){
+ # The old generated template is archived by migration, not served anymore.
+ rm -f "$DIR/custom/index.html" "$DIR/custom/custom.css"
+ cat > "$DIR/custom/cc-native.js" <<'CC_NATIVE_JS'
+/* Config-Checker: additive localization for the unmodified upstream dashboard. */
+(() => {
+  'use strict';
+  const brand = window.CC_BRAND || {};
+  let storage; try { storage=window.localStorage; } catch {}
+  const get = k => { try { return storage.getItem(k); } catch { return null; } };
+  const put = (k,v) => { try { storage.setItem(k,v); } catch {} };
+  const langKey = 'cc-language';
+  let lang = get(langKey) === 'fa' ? 'fa' : 'en';
+  // Set a first-visit default before the upstream scripts initialize, without
+  // overriding an existing theme choice. Native theme handling remains intact.
+  let firstTheme=false;
+  if (['light','dark'].includes(brand.theme)) {
+    try { firstTheme=!Object.keys(storage).some(k=>k!=='cc-theme'&&/theme/i.test(k)&&/^(light|dark|system|true|false|auto)$/.test(get(k)||'')); } catch {}
+    if(firstTheme)put('theme',brand.theme);
+  }
+  const dictionary = new Map(Object.entries({
+    'Server Status':'وضعیت سرورها','Status Dashboard':'داشبورد وضعیت','Xray Checker':'Xray Checker',
+    'Overview':'نمای کلی','Statistics':'آمار','Total':'کل','Total Proxies':'کل کانفیگ‌ها','Total Servers':'کل سرورها','Total Configs':'کل کانفیگ‌ها','Total Configurations':'کل کانفیگ‌ها',
+    'Online':'آنلاین','Offline':'آفلاین','All':'همه','All Servers':'همه سرورها','All Proxies':'همه کانفیگ‌ها','Active':'فعال','Inactive':'غیرفعال','Available':'در دسترس','Unavailable':'خارج از دسترس',
+    'Servers':'سرورها','Proxies':'کانفیگ‌ها','Proxy Status':'وضعیت کانفیگ‌ها','Configurations':'کانفیگ‌ها','Configs':'کانفیگ‌ها','Status':'وضعیت','Name':'نام','Latency':'تأخیر','Avg Latency':'میانگین تأخیر','Average Latency':'میانگین تأخیر','Uptime':'زمان فعالیت','Success Rate':'نرخ موفقیت','Protocol':'پروتکل','All Protocols':'همه پروتکل‌ها','All Statuses':'همه وضعیت‌ها',
+    'Search':'جستجو','Search...':'جستجو…','Search…':'جستجو…','Search servers...':'جستجوی سرورها…','Search servers…':'جستجوی سرورها…','Search servers':'جستجوی سرورها','Search proxies...':'جستجوی کانفیگ‌ها…','Search proxies…':'جستجوی کانفیگ‌ها…','Search proxies':'جستجوی کانفیگ‌ها','Search by name...':'جستجو بر اساس نام…','Search by name':'جستجو بر اساس نام','Search by name or address...':'جستجو بر اساس نام یا آدرس…','Search configurations...':'جستجوی کانفیگ‌ها…','Search configs...':'جستجوی کانفیگ‌ها…',
+    'Sort':'مرتب‌سازی','Sort by':'مرتب‌سازی بر اساس','Sort by:':'مرتب‌سازی بر اساس:','Filter':'فیلتر','Filters':'فیلترها','Default':'پیش‌فرض','By Name':'بر اساس نام','By Latency':'بر اساس تأخیر','By Status':'بر اساس وضعیت','Name (A-Z)':'نام (A-Z)','Name (Z-A)':'نام (Z-A)','Name (A–Z)':'نام (A–Z)','Name (Z–A)':'نام (Z–A)','Latency (Low to High)':'تأخیر (کم به زیاد)','Latency (High to Low)':'تأخیر (زیاد به کم)','Latency (asc)':'تأخیر (صعودی)','Latency (desc)':'تأخیر (نزولی)','Online First':'ابتدا آنلاین‌ها','Offline First':'ابتدا آفلاین‌ها','Ascending':'صعودی','Descending':'نزولی',
+    'Refresh':'بروزرسانی','Refresh Now':'بروزرسانی اکنون','Auto Refresh':'بروزرسانی خودکار','Auto-refresh':'بروزرسانی خودکار','Auto refresh':'بروزرسانی خودکار','Last updated':'آخرین بروزرسانی','Last Updated':'آخرین بروزرسانی','Last check':'آخرین بررسی','Last Check':'آخرین بررسی','Loading...':'در حال بارگذاری…','Loading…':'در حال بارگذاری…','Checking...':'در حال بررسی…','No servers found':'سروری پیدا نشد','No proxies found':'کانفیگی پیدا نشد','No matching servers':'سرور مطابق جستجو پیدا نشد','No matching proxies':'کانفیگ مطابق جستجو پیدا نشد','No results found':'نتیجه‌ای پیدا نشد','No results':'بدون نتیجه','No data':'بدون داده','Clear':'پاک کردن','Clear filters':'پاک کردن فیلترها','Clear search':'پاک کردن جستجو',
+    'Dark':'تاریک','Light':'روشن','Dark mode':'حالت تاریک','Light mode':'حالت روشن','Dark Mode':'حالت تاریک','Light Mode':'حالت روشن','Toggle theme':'تغییر پوسته','Toggle Theme':'تغییر پوسته','Switch theme':'تغییر پوسته','Switch to light mode':'تغییر به حالت روشن','Switch to dark mode':'تغییر به حالت تاریک','Theme':'پوسته','Grid':'شبکه‌ای','List':'فهرستی','Grid view':'نمای شبکه‌ای','List view':'نمای فهرستی','Expand all':'باز کردن همه','Collapse all':'بستن همه','Details':'جزئیات','Show details':'نمایش جزئیات','Hide details':'پنهان کردن جزئیات','Copy':'کپی','Copy URL':'کپی لینک','Copy link':'کپی لینک','Copied!':'کپی شد!','Close':'بستن',
+    'System Information':'اطلاعات سیستم','System Info':'اطلاعات سیستم','Version':'نسخه','Check Interval':'فاصله بررسی','Check interval':'فاصله بررسی','Check Method':'روش بررسی','Check method':'روش بررسی','Timeout':'مهلت پاسخ','Subscription Update':'بروزرسانی اشتراک','Subscription update':'بروزرسانی اشتراک','Update Interval':'فاصله بروزرسانی','Simulate Latency':'شبیه‌سازی تأخیر','Enabled':'فعال','Disabled':'غیرفعال','Host':'میزبان','Port':'پورت','Metrics':'متریک‌ها','Health':'سلامت سرویس','API':'API','Documentation':'مستندات','Source Code':'کد منبع','Powered by':'قدرت گرفته از','Powered by Xray Checker':'قدرت گرفته از Xray Checker','All systems operational':'همه سرویس‌ها فعال هستند','All Systems Operational':'همه سرویس‌ها فعال هستند','Operational':'فعال','Degraded':'اختلال','Unknown':'نامشخص','Pending':'در انتظار','Not checked':'بررسی نشده','n/a':'نامشخص','N/A':'نامشخص'
+  }).map(([k,v])=>[k.toLowerCase(),v]));
+  function translation(s) {
+    const t=s.trim();
+    if (!t) return s;
+    let v=dictionary.get(t.toLowerCase());
+    if (!v) {
+      const p=[[/^Showing (\d+) of (\d+)(?: (?:servers|proxies|configs))?$/i,(_,a,b)=>`نمایش ${a} از ${b}`], [/^Last updated:\s*(.+)$/i,(_,a)=>`آخرین بروزرسانی: ${a}`], [/^Auto[- ]refresh(?: every)? (\d+)\s*(?:seconds|sec|s)$/i,(_,a)=>`بروزرسانی خودکار هر ${a} ثانیه`], [/^(\d+)\s+online$/i,(_,a)=>`${a} آنلاین`], [/^(\d+)\s+offline$/i,(_,a)=>`${a} آفلاین`], [/^(\d+)\s+(?:servers|proxies|configs)$/i,(_,a)=>`${a} کانفیگ`]];
+      for (const [r,f] of p) if (r.test(t)) { v=t.replace(r,f); break; }
+    }
+    return v ? s.replace(t,v) : s;
+  }
+  // Keep the original text node and attribute values, not the HTML. This
+  // preserves events, icons, Alpine bindings and all native layout elements.
+  const originals=new WeakMap(), attributes=new WeakMap();
+  const ignored='script,style,noscript,svg,code,pre,textarea,[contenteditable=true],#cc-language-button,[data-cc-brand],.proxy-name,.server-name,.config-name,.endpoint-name,[x-text*=".name" i],[x-text*=".groupName" i],[x-text*=".stableId" i]';
+  function patchText(n) {
+    if (!n.parentElement || n.parentElement.closest(ignored)) return;
+    const current=n.nodeValue; const prev=originals.get(n);
+    const original=prev && current===prev.rendered ? prev.original : current;
+    const rendered=lang==='fa'?translation(original):original;
+    if(rendered!==original && n.parentElement.tagName==='OPTION' && !n.parentElement.hasAttribute('value')) n.parentElement.setAttribute('value',n.parentElement.value);
+    if (rendered!==original || prev) originals.set(n,{original,rendered});
+    if (rendered!==current) n.nodeValue=rendered;
+  }
+  function patchAttr(el,key) {
+    const current=el.getAttribute(key); if(current===null || el.closest(ignored)) return;
+    const saved=attributes.get(el)||{};const prev=saved[key];
+    const original=prev && current===prev.rendered?prev.original:current;
+    const rendered=lang==='fa'?translation(original):original;
+    if (rendered!==original||prev){saved[key]={original,rendered};attributes.set(el,saved);}
+    if(rendered!==current)el.setAttribute(key,rendered);
+  }
+  function mountButton(){
+    if(document.getElementById('cc-language-button'))return;
+    if(new URLSearchParams(location.search).get('hideHeader')==='true')return;
+    const header=document.querySelector('header,.header,.page-header,.dashboard-header');
+    const themeButton=[...document.querySelectorAll('button')].find(e=>/theme|dark mode|light mode/i.test([e.id,e.className,e.title,e.getAttribute('aria-label'),e.getAttribute('x-on:click'),e.getAttribute('@click')].join(' ')));
+    const controls=themeButton?.parentElement||header?.querySelector('.header-controls,.header-actions,.controls,.actions')||header;
+    const button=document.createElement('button');button.type='button';button.id='cc-language-button';button.setAttribute('translate','no');
+    if(themeButton && typeof themeButton.className==='string') button.className=themeButton.className;
+    // Only the added control has inline styling; native styles remain untouched.
+    Object.assign(button.style,{fontFamily:'inherit',fontWeight:'600',fontSize:'12px',minWidth:'36px',minHeight:'32px',padding:'4px 8px',cursor:'pointer',direction:'ltr'});
+    if(!themeButton) Object.assign(button.style,{background:'var(--bg-secondary,transparent)',color:'var(--text-primary,currentColor)',border:'1px solid var(--border,#71717a)',borderRadius:'8px'});
+    if(controls) {if(themeButton)themeButton.insertAdjacentElement('beforebegin',button);else controls.append(button);}
+    else {Object.assign(button.style,{position:'fixed',top:'12px',right:'12px',zIndex:'100'});document.body.append(button);}
+    button.addEventListener('click',()=>{lang=lang==='fa'?'en':'fa';put(langKey,lang);apply();});
+    if(firstTheme){
+      firstTheme=false;
+      requestAnimationFrame(()=>{
+        const root=document.documentElement;
+        const current=root.getAttribute('data-theme')||document.body.getAttribute('data-theme');
+        if(themeButton && ['light','dark'].includes(current) && current!==brand.theme) themeButton.click();
+      });
+    }
+  }
+  function branding(){
+    if(typeof brand.title==='string' && brand.title){
+      const h=document.querySelector('header h1,.header h1,.header-title h1,h1');
+      if(h && !h.hasAttribute('data-cc-brand')){
+        const n=[...h.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());
+        if(n){n.nodeValue=brand.title;h.setAttribute('data-cc-brand','title');}
+        else if(h.childElementCount===0){h.textContent=brand.title;h.setAttribute('data-cc-brand','title');}
+        else {const t=[...h.querySelectorAll('span')].find(x=>x.childElementCount===0&&x.textContent.trim());if(t){t.textContent=brand.title;t.setAttribute('data-cc-brand','title');}}
+      }
+      if(document.title!==brand.title)document.title=brand.title;
+    }
+    // Preserve technical status information; customize only the native attribution footer.
+    if(brand.footerMode==='hide'||brand.footerMode==='custom'){
+      const link=[...document.querySelectorAll('a[href]')].find(a=>/github\.com\/kutovoys\/xray-checker\/?(?:[?#].*)?$/i.test(a.href));
+      const footer=document.querySelector('footer,.footer');
+      const target=link?.closest('footer,.footer,.footer-text,.footer-content')||link?.parentElement||footer;
+      if(target&&!target.hasAttribute('data-cc-brand')){
+        target.setAttribute('data-cc-brand','footer');
+        if(brand.footerMode==='hide') target.style.setProperty('display','none','important');
+        else target.textContent=String(brand.footerText||'');
+      }
+    }
+  }
+  let observer,queued=false;
+  function apply(){
+    queued=false;if(observer)observer.disconnect();
+    document.documentElement.lang=lang;
+    mountButton();branding();
+    const b=document.getElementById('cc-language-button');if(b){b.textContent=lang==='fa'?'EN':'FA';b.title=lang==='fa'?'English':'فارسی';b.setAttribute('aria-label',lang==='fa'?'Switch to English':'تغییر زبان به فارسی');}
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode())patchText(walker.currentNode);
+    document.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>['placeholder','title','aria-label'].forEach(k=>patchAttr(e,k)));
+    // Preserve the native grid/order and direction. Persian text itself is bidi.
+    if(observer)observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
+  }
+  function init(){if(!document.body)return;observer=new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(apply);}});apply();}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+CC_NATIVE_JS
+ chmod 644 "$DIR/custom/cc-native.js"
+ # Ensure a public settings file exists; it must never contain credentials.
+ brand_set footerMode "$(brand_get footerMode original)"
+}
+# Inject only scripts into upstream HTML; never replace the dashboard template.
+patch_nginx(){
+ python3 - "$SITE" <<'CC_NGINX_PY' || return 1
+import pathlib,re,sys
+p=pathlib.Path(sys.argv[1]); s=p.read_text()
+if 'cc-native.js' in s: raise SystemExit(0)
+pattern=r'(?m)^([ \t]*)proxy_pass http://127\.0\.0\.1:2112;[ \t]*$'
+if len(re.findall(pattern,s))!=1: raise SystemExit('Expected one managed Nginx proxy location; use Issue SSL for a partial install.')
+def patch(m):
+ i=m.group(1)
+ return m.group(0)+'\n'+i+'proxy_set_header Accept-Encoding "";\n'+i+"sub_filter '<head>' '<head><script src=\"/static/cc-brand.js\"></script><script src=\"/static/cc-native.js\"></script>';\n"+i+'sub_filter_once on;'
+p.write_text(re.sub(pattern,patch,s))
+CC_NGINX_PY
+ nginx -t
 }
 # The small settings file contains only public branding, never credentials.
 brand_set(){ printf '%s' "$2" | python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()) if p.exists() else {}; k=sys.argv[2]; v=sys.stdin.read(); d[k]=v; p.write_text(json.dumps(d,ensure_ascii=True)); j=p.parent/"custom/cc-brand.js"; j.write_text("window.CC_BRAND = "+json.dumps(d,ensure_ascii=True)+";\n"); j.chmod(0o644)' "$DIR/branding.json" "$1"; }
@@ -152,14 +258,13 @@ brand(){
  3) brand_set footerMode original;;
  *) die 'Invalid footer choice.';; esac
 }
-reset_brand(){ rm -f "$DIR/branding.json" "$DIR/custom/cc-brand.js" "$DIR/custom/cc-logo.png" "$DIR/custom/cc-favicon.ico"; brand_set footerMode original; }
 # Backup managed files, and restore automatically on a failed health/security check.
 apply_change(){
  local backup rc=0 pid
  backup=$(mktemp -d /var/tmp/cc-change.XXXXXXXX)
  cp -a "$DIR/.env" "$DIR/compose.yml" "$DIR/custom" "$backup/"
  [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
- ( set -Eeuo pipefail; "$@"; compose config --quiet; compose up -d --force-recreate --pull never; health; check_security ) &
+ ( set -Eeuo pipefail; "$@"; compose config --quiet; compose up -d --force-recreate --pull never; health; check_security; if [[ -f /etc/letsencrypt/live/$(cat "$DIR/domain")/fullchain.pem ]]; then verify_ui; fi ) &
  pid=$!
  if wait "$pid"; then
    rm -rf -- "$backup"; say 'Settings saved.'; return 0
@@ -171,45 +276,85 @@ apply_change(){
  if compose up -d --force-recreate --pull never && health && check_security; then rm -rf -- "$backup"; else echo "Rollback needs attention. Backup: $backup" >&2; fi
  return "$rc"
 }
-# Migration from the original installer: preserve its .env, domain, certificates and image.
-migrate_files(){
- local oldcss=$DIR/custom/custom.css oldimage mode
- oldimage=$(image_current); mode=$(network_current)
- [[ ! -e $DIR/custom/index.html ]] || die 'An unmanaged custom template exists; back it up/remove it before migration.'
- if [[ -f $oldcss ]]; then
-  python3 - "$oldcss" "$DIR/branding.json" <<'PY'
+# Migrate v1/v2 in place, keeping the image, credentials, domain and TLS.
+prepare_native(){
+ local oldcss=$DIR/custom/custom.css oldimage mode k v
+ if [[ ! -f $DIR/.manager-v2 ]]; then
+   [[ ! -e $DIR/custom/index.html ]] || die 'Unrecognized custom template. Back it up and remove it before migration.'
+   oldimage=$(image_current); mode=$(network_current)
+   if [[ -f $oldcss && ! -f $DIR/branding.json ]]; then
+    python3 - "$oldcss" "$DIR/branding.json" <<'CC_BRAND_PY'
 import sys,pathlib,re,json
 css=pathlib.Path(sys.argv[1]).read_text(); d={'footerMode':'original'}
 m=re.search(r'content:\s*"((?:\\.|[^"\\])*)"',css)
-if m:
- d={'footerMode':'custom','footerText':re.sub(r'\\([0-9a-fA-F]{1,6})\s?',lambda m:chr(int(m[1],16)),m[1])}
+if m: d={'footerMode':'custom','footerText':re.sub(r'\\([0-9a-fA-F]{1,6})\s?',lambda m:chr(int(m[1],16)),m[1])}
 elif re.search(r'display:\s*none\s*!important',css): d={'footerMode':'hide'}
 pathlib.Path(sys.argv[2]).write_text(json.dumps(d))
-PY
-  brand_set theme dark
- else brand_set footerMode original; fi
- # Carry over supported literal v1 settings; leave existing .env values intact.
- local k v
- for k in METRICS_USERNAME PROXY_CHECK_METHOD PROXY_CHECK_INTERVAL PROXY_TIMEOUT PROXY_STATUS_CHECK_URL PROXY_IP_CHECK_URL PROXY_DOWNLOAD_URL PROXY_DOWNLOAD_TIMEOUT SUBSCRIPTION_UPDATE_INTERVAL LOG_LEVEL XRAY_LOG_LEVEL; do
-   v=$(awk -v k="$k:" '$1==k { $1=""; sub(/^[[:space:]]+/, ""); print; exit }' "$DIR/compose.yml")
-   if [[ $v == \"*\" ]]; then v=${v:1:${#v}-2}; fi
-   if [[ -n $v && $v != *'${'* && $v != *\\* && $v != *\'* && -z $(env_get "$k" '') ]]; then env_set "$k" "$v"; fi
- done
- write_template
- write_compose "$mode" "$oldimage"
+CC_BRAND_PY
+   fi
+   for k in METRICS_USERNAME PROXY_CHECK_METHOD PROXY_CHECK_INTERVAL PROXY_TIMEOUT PROXY_STATUS_CHECK_URL PROXY_IP_CHECK_URL PROXY_DOWNLOAD_URL PROXY_DOWNLOAD_TIMEOUT SUBSCRIPTION_UPDATE_INTERVAL LOG_LEVEL XRAY_LOG_LEVEL; do
+     v=$(awk -v k="$k:" '$1==k { $1=""; sub(/^[[:space:]]+/, ""); print; exit }' "$DIR/compose.yml")
+     if [[ $v == \"*\" ]]; then v=${v:1:${#v}-2}; fi
+     if [[ -n $v && $v != *'${'* && $v != *\\* && $v != *\'* && -z $(env_get "$k" '') ]]; then env_set "$k" "$v"; fi
+   done
+   write_compose "$mode" "$oldimage"
+ else
+   # Only remove the template produced by our previous manager, not arbitrary HTML.
+   if [[ -f $DIR/custom/index.html ]] && ! grep -Fq 'id="cc-footer"' "$DIR/custom/index.html"; then
+     die 'Unrecognized custom template. Back it up and remove it before migration.'
+   fi
+ fi
+ write_native_assets
 }
-ensure_v2(){
- [[ -f $DIR/.manager-v2 ]] && return 0
- confirm 'Existing v1 installation detected. Enable v2 management and bilingual dashboard while keeping subscription, credentials and SSL?' || return 1
- local backup
- backup=$(mktemp -d /var/tmp/cc-v1-backup.XXXXXXXX)
- cp -a "$DIR/.env" "$DIR/compose.yml" "$DIR/custom" "$DIR/domain" "$backup/"
- [[ ! -f $SITE ]] || cp -a "$SITE" "$backup/nginx.conf"
- say "Private v1 backup: $backup"
- apply_change migrate_files
- printf '%s\n' "$backup" > "$DIR/migration-backup"
- touch "$DIR/.manager-v2"
- local_command
+ensure_native(){
+ [[ -f $DIR/.manager-native-v21 ]] && return 0
+ confirm 'Restore the original Xray Checker UI and add FA/EN? Keep current settings and SSL?' || return 1
+ local backup pid rc=0
+ [[ -f $SITE && -L $LINK && $(readlink -f "$LINK") == "$SITE" ]] || die 'Managed Nginx site missing. Inspect before migration.'
+ backup=$(mktemp -d /var/tmp/cc-native-backup.XXXXXXXX)
+ cp -a "$DIR/.env" "$DIR/compose.yml" "$DIR/custom" "$DIR/domain" "$SITE" "$backup/"
+ [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
+ say "Private migration backup: $backup"
+ ( set -Eeuo pipefail; prepare_native; patch_nginx; compose config --quiet; compose up -d --force-recreate --pull never; health; check_security; systemctl reload nginx; verify_ui ) &
+ pid=$!
+ if wait "$pid"; then
+   printf '%s\n' "$backup" > "$DIR/native-migration-backup"
+   touch "$DIR/.manager-native-v21"
+   local_command
+   say 'Original dashboard restored. FA/EN assets installed.'
+ else
+   rc=$?; echo 'Migration failed. Restoring previous files.' >&2
+   cp -a "$backup/.env" "$backup/compose.yml" "$DIR/"
+   rm -rf "$DIR/custom"; cp -a "$backup/custom" "$DIR/custom"
+   if [[ -f $backup/branding.json ]]; then cp -a "$backup/branding.json" "$DIR/"; else rm -f "$DIR/branding.json"; fi
+   cp -a "$backup/$(basename "$SITE")" "$SITE"
+   compose up -d --force-recreate --pull never && health && check_security || echo "Container rollback needs attention: $backup" >&2
+   nginx -t && systemctl reload nginx || echo "Nginx rollback needs attention: $backup" >&2
+   return "$rc"
+ fi
+}
+# Verify injection on the real dashboard, including private mode without exposing credentials.
+verify_ui(){
+ local d auth response asset
+ d=${1:-$(cat "$DIR/domain")}
+ local -a route=(--noproxy "*" --silent --show-error --fail --max-time 10 --resolve "$d:443:127.0.0.1")
+ # curl reads credentials from stdin (not the process list).
+ auth=$(python3 - "$DIR/.env" <<'CC_AUTH_PY'
+import pathlib,re,sys,json
+v={}
+for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+ m=re.match(r'^\s*(METRICS_USERNAME|METRICS_PASSWORD)\s*=\s*(.*)$',line)
+ if m:
+  x=m[2].strip(); v[m[1]]=x[1:-1] if len(x)>1 and x[0]==x[-1] and x[0] in "'\"" else x
+print('user = '+json.dumps(v.get('METRICS_USERNAME','admin')+':'+v.get('METRICS_PASSWORD',''),ensure_ascii=False))
+CC_AUTH_PY
+ )
+ response=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/") || return 1
+ [[ $response == *'/static/cc-native.js'* && $response == *'/static/cc-brand.js'* ]] || { echo 'Native scripts not injected into dashboard.' >&2; return 1; }
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js") || return 1
+ [[ $asset == *'cc-language-button'* ]] || { echo 'Native JavaScript asset not served.' >&2; return 1; }
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js") || return 1
+ [[ $asset == *'window.CC_BRAND'* ]] || { echo 'Branding asset not served.' >&2; return 1; }
 }
 
 check_security(){
@@ -250,7 +395,7 @@ server {
     }
 }
 NGINX
-if ! nginx -t; then cp "$DIR/nginx-before-tls.conf" "$SITE"; die 'TLS Nginx configuration failed; Previous site file restored.'; fi
+if ! patch_nginx; then cp "$DIR/nginx-before-tls.conf" "$SITE"; die 'TLS Nginx configuration failed; Previous site file restored.'; fi
 systemctl reload nginx
 # Reload Nginx after successful certificate renewal.
 install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
@@ -310,9 +455,9 @@ chmod 600 "$DIR/.env"
 printf '%s\n' "$domain" > "$DIR/domain"
 printf '%s\n' "$email" > "$DIR/email"
 brand
-write_template
+write_native_assets
 write_compose host
-touch "$DIR/.manager-v2"
+touch "$DIR/.manager-native-v21"
 local_command
 say 'Starting checker'
 compose config --quiet
@@ -342,6 +487,7 @@ ln -s "$SITE" "$LINK"
 if ! nginx -t; then rm -f "$LINK"; die 'Nginx configuration failed; existing running config left untouched.'; fi
 systemctl reload nginx
 enable_tls
+verify_ui
 say 'Installation complete'
 printf 'Dashboard: https://%s\nMetrics user: admin\nCredentials: %s/.env (root only)\nSource: https://%s/source\n' "$domain" "$DIR" "$domain"
 if [[ $generated == true ]]; then printf 'Generated password stored in .env; not printed to terminal.\n'; fi
@@ -352,23 +498,9 @@ set_password(){ local val; val=$(secret 'New password (blank = generate securely
 set_username(){ local val; val=$(ask 'New username' "$(env_get METRICS_USERNAME admin)"); [[ $val =~ ^[a-zA-Z0-9_.-]{1,64}$ ]] || die 'Invalid username.'; apply_change env_set METRICS_USERNAME "$val"; }
 set_public(){ local val; val=$(ask 'Public dashboard without login? y/n' y); case $val in y|Y) val=true;; n|N) val=false;; *) die 'Answer y or n.';; esac; apply_change env_set WEB_PUBLIC "$val"; }
 set_number(){ local val; val=$(ask "$2 (seconds)" "$(env_get "$1" "$3")"); valid_num "$val" || die 'Enter a number between 1 and 86400.'; apply_change env_set "$1" "$val"; }
-set_url(){ local val; val=$(ask "$2" "$(env_get "$1" "$3")"); valid_url "$val" || die 'Invalid URL.'; apply_change env_set "$1" "$val"; }
 set_method(){ local val; val=$(ask 'Check method (status/ip/download)' "$(env_get PROXY_CHECK_METHOD status)"); [[ $val == status || $val == ip || $val == download ]] || die 'Invalid check method.'; apply_change env_set PROXY_CHECK_METHOD "$val"; }
-set_network(){ local val image; val=$(ask 'Network mode (host/bridge)' "$(network_current)"); [[ $val == host || $val == bridge ]] || die 'Invalid network mode.'; image=$(image_current); apply_change write_compose "$val" "$image"; }
-set_debug(){ local val; val=$(ask 'Enable debug logs? y/n' n); case $val in y|Y) apply_change set_debug_values debug debug;; n|N) apply_change set_debug_values info none;; *) die 'Answer y or n.';; esac; }
-set_debug_values(){ env_set LOG_LEVEL "$1"; env_set XRAY_LOG_LEVEL "$2"; }
 set_title(){ local val; val=$(ask 'Dashboard title (type - to use subscription name)' "$(brand_get title -)"); [[ $val != - ]] || val=''; brand_set title "$val"; }
 set_theme(){ local val; val=$(ask 'Default theme (dark/light)' "$(brand_get theme dark)"); [[ $val == dark || $val == light ]] || die 'Invalid theme.'; brand_set theme "$val"; say 'Default applies to browsers without a saved theme.'; }
-set_asset(){ local kind=$1 val target; if [[ $kind == logo ]]; then target=cc-logo.png; else target=cc-favicon.ico; fi
- val=$(ask "Local path to $target (type - to remove)"); if [[ $val == - ]]; then rm -f "$DIR/custom/$target"; brand_set "$kind" ''; return; fi
- [[ -f $val && ! -L $val ]] || die 'File not found or symlink.'
- python3 - "$val" "$kind" <<'PY'
-import sys,pathlib
-p=pathlib.Path(sys.argv[1]); k=sys.argv[2]; b=p.read_bytes() if p.stat().st_size<=2*1024*1024 else b''
-if not (b.startswith(b'\x89PNG\r\n\x1a\n') if k=='logo' else b.startswith(b'\x00\x00\x01\x00')): raise SystemExit('Expected PNG logo / ICO favicon, max 2 MiB.')
-PY
- install -m 0644 "$val" "$DIR/custom/$target"; brand_set "$kind" yes
-}
 ssl_email(){ local e; e=$(ask 'Email for Let’s Encrypt' "$(cat "$DIR/email" 2>/dev/null || true)"); valid_email "$e" || die 'Invalid email.'; printf '%s\n' "$e" > "$DIR/email"; }
 http_site(){ cat > "$SITE" <<NGINX
 server {
@@ -379,9 +511,7 @@ server {
 }
 NGINX
 }
-ssl_retry(){ [[ -f $SITE && -L $LINK ]] || die "Nginx site missing. Inspect partial installation before retrying."; domain=$(cat "$DIR/domain"); ssl_email; email=$(cat "$DIR/email"); enable_tls; }
-ssl_renew(){ domain=$(cat "$DIR/domain"); certbot renew --cert-name "$domain"; nginx -t && systemctl reload nginx; }
-ssl_info(){ domain=$(cat "$DIR/domain"); if [[ -r /etc/letsencrypt/live/$domain/fullchain.pem ]]; then openssl x509 -in "/etc/letsencrypt/live/$domain/fullchain.pem" -noout -subject -issuer -dates; else echo 'Certificate not found.'; fi; }
+ssl_retry(){ [[ -f $SITE && -L $LINK ]] || die "Nginx site missing. Inspect partial installation before retrying."; domain=$(cat "$DIR/domain"); ssl_email; email=$(cat "$DIR/email"); enable_tls; verify_ui; }
 change_domain(){
  local old new save rc=0 config
  old=$(cat "$DIR/domain"); new=$(ask 'New domain (DNS must already point here)' "$old"); new=${new,,}; valid_domain "$new" || die 'Invalid domain.'; [[ $new != "$old" ]] || { echo 'No change.'; return; }
@@ -390,7 +520,7 @@ change_domain(){
  ssl_email; email=$(cat "$DIR/email"); confirm 'Temporarily switch dashboard to new domain for certificate issuance?' || return 0
  save=$(mktemp /var/tmp/cc-nginx.XXXXXXXX); cp "$SITE" "$save"; domain=$new
  set +e
- ( set -e; http_site; nginx -t; systemctl reload nginx; enable_tls )
+ ( set -e; http_site; nginx -t; systemctl reload nginx; enable_tls; verify_ui "$domain" )
  rc=$?
  set -e
  if ((rc)); then cp "$save" "$SITE"; nginx -t && systemctl reload nginx; rm -f "$save"; die 'Domain change failed; restored previous site.'; fi
@@ -415,11 +545,16 @@ uninstall_service(){
      if confirm "Delete private v1 migration backup ($backup), including its credentials?"; then rm -rf -- "$backup"; else say "Private backup retained: $backup"; fi
    fi
  fi
+ if [[ -f $DIR/native-migration-backup ]]; then
+   backup=$(cat "$DIR/native-migration-backup")
+   if [[ $backup =~ ^/var/tmp/cc-native-backup\.[a-zA-Z0-9]+$ && -d $backup && ! -L $backup && -O $backup ]]; then
+     if confirm "Delete private native migration backup ($backup), including credentials?"; then rm -rf -- "$backup"; else say "Private backup retained: $backup"; fi
+   fi
+ fi
  rm -rf -- "$DIR"
  if [[ -f $LOCAL ]] && grep -Fq 'Config-Checker v2.0 — manager' "$LOCAL"; then rm -f "$LOCAL"; fi
  say 'Config-Checker removed. Shared Docker/Nginx/Certbot, DNS, shared hash setting, and any backups not selected for deletion were preserved.'
 }
-status_service(){ compose ps; printf 'Domain: https://%s\nNetwork: %s\n' "$(cat "$DIR/domain")" "$(network_current)"; curl -fsS --max-time 5 http://127.0.0.1:2112/health; printf '\n'; }
 restart_service(){ compose restart; health; check_security; }
 # Run operations in a separate shell so a failed command returns to the menu.
 run_action(){ local rc; set +e; ( set -Eeuo pipefail; "$@" ); rc=$?; set -e; ((rc==0)) || printf '\nOperation failed (exit %s).\n' "$rc" >&2; wait_key; }
@@ -428,21 +563,21 @@ submenu(){ local section=$1 choice
  while true; do
   header "$section"
   case $section in
-   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\n6) Status\n0) Back\n';;
-   Dashboard) printf '1) Change username\n2) Change password\n3) Public / Private\n0) Back\n';;
-   'SSL & Domain') printf '1) Change domain\n2) Issue / retry SSL\n3) Renew SSL\n4) Certificate info\n0) Back\n';;
-   Settings) printf '1) Monitoring\n2) Network Mode\n0) Back\n';;
-   Monitoring) printf '1) Check interval\n2) Timeout\n3) Check method\n4) Status test URL\n5) IP test URL\n6) Download test URL\n7) Download timeout\n8) Subscription refresh interval\n9) Debug logs\n0) Back\n';;
-   Appearance) printf '1) Dashboard title\n2) Logo (PNG)\n3) Favicon (ICO)\n4) Footer\n5) Default color theme\n6) Reset appearance\n0) Back\n';;
+   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\n0) Back\n';;
+   Subscription) printf '1) Change Subscription\n2) Refresh Interval\n0) Back\n';;
+   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\n0) Back\n';;
+   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\n0) Back\n';;
+   Monitoring) printf '1) Check Interval\n2) Check Method\n0) Back\n';;
+   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\n0) Back\n';;
   esac
   choice=$(ask 'Select an option') || return 0; [[ $choice != 0 ]] || return 0
   case "$section:$choice" in
-   Manage:1) run_action set_subscription;; Manage:2) submenu Dashboard;; Manage:3) submenu 'SSL & Domain';; Manage:4) run_action restart_service;; Manage:5) run_action compose logs --tail=100;; Manage:6) run_action status_service;;
+   Manage:1) submenu Subscription;; Manage:2) submenu Dashboard;; Manage:3) submenu 'SSL & Domain';; Manage:4) run_action restart_service;; Manage:5) run_action compose logs --tail=100;;
+   Subscription:1) run_action set_subscription;; Subscription:2) run_action set_number SUBSCRIPTION_UPDATE_INTERVAL 'Refresh interval' 300;;
    Dashboard:1) run_action set_username;; Dashboard:2) run_action set_password;; Dashboard:3) run_action set_public;;
-   'SSL & Domain:1') run_action change_domain;; 'SSL & Domain:2') run_action ssl_retry;; 'SSL & Domain:3') run_action ssl_renew;; 'SSL & Domain:4') run_action ssl_info;;
-   Settings:1) submenu Monitoring;; Settings:2) run_action set_network;;
-   Monitoring:1) run_action set_number PROXY_CHECK_INTERVAL 'Check interval' 60;; Monitoring:2) run_action set_number PROXY_TIMEOUT 'Timeout' 10;; Monitoring:3) run_action set_method;; Monitoring:4) run_action set_url PROXY_STATUS_CHECK_URL 'Status test URL' 'http://cp.cloudflare.com/generate_204';; Monitoring:5) run_action set_url PROXY_IP_CHECK_URL 'IP test URL' 'https://api.ipify.org?format=text';; Monitoring:6) run_action set_url PROXY_DOWNLOAD_URL 'Download URL' 'https://proof.ovh.net/files/1Mb.dat';; Monitoring:7) run_action set_number PROXY_DOWNLOAD_TIMEOUT 'Download timeout' 60;; Monitoring:8) run_action set_number SUBSCRIPTION_UPDATE_INTERVAL 'Subscription refresh interval' 300;; Monitoring:9) run_action set_debug;;
-   Appearance:1) run_action apply_change set_title;; Appearance:2) run_action apply_change set_asset logo;; Appearance:3) run_action apply_change set_asset favicon;; Appearance:4) run_action apply_change brand;; Appearance:5) run_action apply_change set_theme;; Appearance:6) if confirm 'Reset branding to defaults?'; then run_action apply_change reset_brand; fi;;
+   'SSL & Domain:1') run_action change_domain;; 'SSL & Domain:2') run_action ssl_retry;;
+   Monitoring:1) run_action set_number PROXY_CHECK_INTERVAL 'Check interval' 60;; Monitoring:2) run_action set_method;;
+   Appearance:1) run_action apply_change set_title;; Appearance:2) run_action apply_change brand;; Appearance:3) run_action apply_change set_theme;;
    *) echo 'Invalid option.'; wait_key;;
   esac
  done
@@ -452,27 +587,26 @@ menu(){ local choice state
   header 'Management menu'
   if installed; then
    state=$(docker inspect -f '{{.State.Status}}' config-checker 2>/dev/null || echo unknown)
-   printf 'Service: %s | Network: %s\nDomain: https://%s\n\n' "$state" "$(network_current)" "$(cat "$DIR/domain")"
+   printf 'Service: %s\nDomain: https://%s\n\n' "$state" "$(cat "$DIR/domain")"
   else printf 'Service: Not installed\n\n'; fi
-  printf '1) Install\n2) Uninstall\n3) Manage\n4) Settings\n5) Appearance\n0) Exit\n'
+  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\n0) Exit\n'
   choice=$(ask 'Select an option') || return 0
   case $choice in
-   1) if installed; then echo 'Already installed. Use Manage or Settings.'; wait_key; else run_action install_service; fi;;
+   1) if installed; then echo 'Already installed. Use Manage or Monitoring.'; wait_key; else run_action install_service; fi;;
    2) run_action uninstall_service;;
-   3|4|5) if need_install; then case $choice in 3) submenu Manage;; 4) submenu Settings;; 5) submenu Appearance;; esac; else wait_key; fi;;
+   3|4|5) if need_install; then case $choice in 3) submenu Manage;; 4) submenu Monitoring;; 5) submenu Appearance;; esac; else wait_key; fi;;
    0) return 0;; *) echo 'Invalid option.'; wait_key;;
   esac
  done
 }
-# Menu by default, direct commands for convenience. No update option.
+# Menu by default. Keep only the approved direct management actions.
 MODE=${1:-menu}
-# Prevent concurrent managers from changing the same files.
 exec 9>/run/lock/config-checker.lock
-flock -n 9 || die "Another Config-Checker management session is active."
-if installed; then
-  if [[ ! -f $DIR/.manager-v2 && $MODE != uninstall && $MODE != --uninstall ]]; then ensure_v2; fi
-  if [[ -f $DIR/.manager-v2 && $MODE != uninstall && $MODE != --uninstall ]]; then local_command; fi
+flock -n 9 || die 'Another Config-Checker management session is active.'
+if installed && [[ $MODE != uninstall && $MODE != --uninstall ]]; then
+  ensure_native
+  local_command
 fi
 case $MODE in
- menu) menu;; install|--install) install_service;; uninstall|--uninstall) uninstall_service;; status|--status) need_install; status_service;; logs|--logs) need_install; compose logs --tail=100;; restart|--restart) need_install; restart_service;; --brand) need_install; apply_change brand;; --ssl) need_install; ssl_retry;; *) die 'Usage: config-checker [install|uninstall|status|logs|restart]';;
+ menu) menu;; install|--install) install_service;; uninstall|--uninstall) uninstall_service;; logs|--logs) need_install; compose logs --tail=100;; restart|--restart) need_install; restart_service;; --brand) need_install; apply_change brand;; --ssl) need_install; ssl_retry;; *) die 'Usage: config-checker [install|uninstall|logs|restart]';;
 esac
