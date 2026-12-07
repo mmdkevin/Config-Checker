@@ -30,7 +30,7 @@ health(){
  return 1
 }
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.2.1
+VERSION=2.2.2
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -280,18 +280,56 @@ CC_NGINX_PY
  nginx -t
 }
 # The small settings file contains only public branding, never credentials.
-brand_set(){ printf '%s' "$2" | python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()) if p.exists() else {}; k=sys.argv[2]; v=sys.stdin.read(); d[k]=v; data=json.dumps(d,ensure_ascii=True); j=p.parent/"custom/cc-brand.js"; js="window.CC_BRAND = "+data+";\n"; exec("if not p.exists() or p.read_text()!=data: p.write_text(data)\nif not j.exists() or j.read_text()!=js: j.write_text(js)"); j.chmod(0o644)' "$DIR/branding.json" "$1"; }
-brand_get(){ python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); print((json.loads(p.read_text()).get(sys.argv[2],sys.argv[3]) if p.exists() else sys.argv[3]),end="")' "$DIR/branding.json" "$1" "${2:-}"; }
+brand_set(){
+ printf '%s' "$2" | python3 -X utf8 -c '
+import json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+try:
+    settings=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
+except (UnicodeError,json.JSONDecodeError):
+    raise SystemExit(f"Cannot read {p} as UTF-8 JSON. Restore this file from a backup before changing appearance.")
+if not isinstance(settings,dict):
+    raise SystemExit(f"Expected a JSON object in {p}. Restore this file from a backup before changing appearance.")
+try:
+    value=sys.stdin.buffer.read().decode("utf-8")
+except UnicodeDecodeError:
+    raise SystemExit("Appearance text must use UTF-8. Check your terminal encoding.")
+settings[sys.argv[2]]=value
+data=json.dumps(settings,ensure_ascii=True).encode("utf-8")
+j=p.parent/"custom/cc-brand.js"
+js=b"window.CC_BRAND = "+data+b";\n"
+# Compare bytes so a damaged generated asset can be rebuilt from the settings.
+if not p.exists() or p.read_bytes()!=data:
+    p.write_bytes(data)
+if not j.exists() or j.read_bytes()!=js:
+    j.write_bytes(js)
+j.chmod(0o644)
+' "$DIR/branding.json" "$1"
+}
+brand_get(){
+ python3 -X utf8 -c '
+import json,pathlib,sys
+p=pathlib.Path(sys.argv[1])
+try:
+    settings=json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
+except (UnicodeError,json.JSONDecodeError):
+    raise SystemExit(f"Cannot read {p} as UTF-8 JSON. Restore this file from a backup before changing appearance.")
+if not isinstance(settings,dict):
+    raise SystemExit(f"Expected a JSON object in {p}. Restore this file from a backup before changing appearance.")
+sys.stdout.buffer.write(str(settings.get(sys.argv[2],sys.argv[3])).encode("utf-8"))
+' "$DIR/branding.json" "$1" "${2:-}"
+}
 brand(){
- local choice val current
- current=$(brand_get footerMode hide)
+ local choice val current footer_text
+ current=$(brand_get footerMode hide) || return 1
  choice=$(ask_edit 'Footer: 1=hide, 2=custom text' "$current") || return 1
  [[ -n $choice ]] || { no_change; return 0; }
  case $choice in
  1) [[ $current != hide ]] || { no_change; return 0; }; apply_change brand_set footerMode hide;;
- 2) val=$(ask_edit 'Footer text' "$(brand_get footerText '')") || return 1
+ 2) footer_text=$(brand_get footerText '') || return 1
+    val=$(ask_edit 'Footer text' "$footer_text") || return 1
     [[ -n $val ]] || { no_change; return 0; }
-    if [[ $current == custom && $val == "$(brand_get footerText '')" ]]; then no_change; return 0; fi
+    if [[ $current == custom && $val == "$footer_text" ]]; then no_change; return 0; fi
     apply_change set_custom_footer "$val";;
  *) die 'Invalid footer choice.';; esac
 }
@@ -563,8 +601,24 @@ set_username(){ local val; val=$(ask_edit 'New username' "$(env_get METRICS_USER
 set_public(){ local val current; current=$(env_get WEB_PUBLIC true); val=$(ask_edit 'Public dashboard without login? y/n' "$([[ $current == true ]] && echo y || echo n)"); [[ -n $val ]] || { no_change; return 0; }; case $val in y|Y) val=true;; n|N) val=false;; *) die 'Answer y or n.';; esac; set_env_changed WEB_PUBLIC "$val" true; }
 set_number(){ local val; val=$(ask_edit "$2 (seconds)" "$(env_get "$1" "$3")"); [[ -n $val ]] || { no_change; return 0; }; valid_num "$val" || die 'Enter a number between 1 and 86400.'; set_env_changed "$1" "$val" "$3"; }
 set_method(){ local val; val=$(ask_edit 'Check method (status/ip/download)' "$(env_get PROXY_CHECK_METHOD status)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val == status || $val == ip || $val == download ]] || die 'Invalid check method.'; set_env_changed PROXY_CHECK_METHOD "$val" status; }
-set_title(){ local val; val=$(ask_edit 'Dashboard title (type - to use subscription name)' "$(brand_get title -)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val != - ]] || val=''; [[ $val != "$(brand_get title '')" ]] || { no_change; return 0; }; apply_change brand_set title "$val"; }
-set_theme(){ local val; val=$(ask_edit 'Default theme (dark/light)' "$(brand_get theme dark)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val == dark || $val == light ]] || die 'Invalid theme.'; [[ $val != "$(brand_get theme dark)" ]] || { no_change; return 0; }; apply_change brand_set theme "$val"; }
+set_title(){
+ local val current
+ current=$(brand_get title '') || return 1
+ val=$(ask_edit 'Dashboard title (type - to use subscription name)' "${current:--}") || return 1
+ [[ -n $val ]] || { no_change; return 0; }
+ [[ $val != - ]] || val=''
+ [[ $val != "$current" ]] || { no_change; return 0; }
+ apply_change brand_set title "$val"
+}
+set_theme(){
+ local val current
+ current=$(brand_get theme dark) || return 1
+ val=$(ask_edit 'Default theme (dark/light)' "$current") || return 1
+ [[ -n $val ]] || { no_change; return 0; }
+ [[ $val == dark || $val == light ]] || die 'Invalid theme.'
+ [[ $val != "$current" ]] || { no_change; return 0; }
+ apply_change brand_set theme "$val"
+}
 ssl_email(){ local e; e=$(ask 'Email for Let’s Encrypt' "$(cat "$DIR/email" 2>/dev/null || true)"); valid_email "$e" || die 'Invalid email.'; printf '%s\n' "$e" > "$DIR/email"; }
 http_site(){ cat > "$SITE" <<NGINX
 server {
