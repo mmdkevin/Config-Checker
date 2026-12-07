@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# Config-Checker v2.2
+# Config-Checker v2.2.1
 
 نصب و مدیریت خودکار [Xray Checker](https://github.com/kutovoys/xray-checker) با قالب اصلی داشبورد، پشتیبانی از زبان فارسی و انگلیسی، گواهی SSL و منوی مدیریتی ساده.
 
@@ -49,10 +49,12 @@ config-checker
    ├─ Dashboard Title
    ├─ Footer Settings
    └─ Default Theme
-Enter) Exit
+Select an option (Enter to exit):
 ```
 
 <div dir="rtl">
+
+در نسخهٔ ۲.۲.۱، راهنمای Enter کنار محل انتخاب نشان داده می‌شود. در منوی اصلی Enter برای خروج و در زیرمنوها برای برگشت است. اگر نصب مدیریت‌شده‌ای پیدا نشود، گزینهٔ Uninstall با یک پیام عادی تمام می‌شود. اگر پوشهٔ نصب یا فایل سایت باقی مانده باشد ولی تنظیمات نصب کامل نباشند، اسکریپت مسیرهای نیازمند بررسی را اعلام می‌کند.
 
 ## مهاجرت از نسخه‌های قبلی
 
@@ -88,6 +90,8 @@ Enter) Exit
 ## English
 
 A compact English-language management script for the official Xray Checker Docker image, with the original dashboard retained and an additive Persian/English language control.
+
+In v2.2.1, the selection prompt explains what Enter does. Uninstall exits successfully when no managed installation is found. If installation files are missing but the installation directory or Nginx site remains, it reports the paths to inspect.
 
 ### Install / open manager
 

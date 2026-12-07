@@ -9,7 +9,8 @@ LINK=/etc/nginx/sites-enabled/config-checker
 [[ -r /etc/os-release ]] || exit 1
 . /etc/os-release
 [[ $ID == ubuntu || $ID == debian ]] || { echo 'Ubuntu/Debian only.' >&2; exit 1; }
-trap 'echo "Failed at line $LINENO. Review the error above. No success is assumed." >&2' ERR
+# Callers that temporarily disable errexit handle the failure themselves.
+trap 'if [[ $- == *e* ]]; then echo "Failed at line $LINENO. Review the error above. No success is assumed." >&2; fi' ERR
 say(){ printf '\n==> %s\n' "$*"; }
 die(){ printf 'Error: %s\n' "$*" >&2; exit 1; }
 ask(){ local label=$1 default=${2:-} answer; read -r -p "$label${default:+ [$default]}: " answer </dev/tty || exit 1; printf '%s' "${answer:-$default}"; }
@@ -29,7 +30,7 @@ health(){
  return 1
 }
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.2.0
+VERSION=2.2.1
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -590,7 +591,13 @@ change_domain(){
  printf '%s\n' "$new" > "$DIR/domain"; rm -f "$save"; say "New dashboard: https://$new"; say "Old SSL certificate ($old) retained; remove it manually if unused."
 }
 uninstall_service(){
- need_install || return 1
+ if ! installed; then
+   if [[ -e $DIR || -L $DIR || -e $SITE || -L $SITE || -e $LINK || -L $LINK ]]; then
+     die "Incomplete Config-Checker installation. Inspect $DIR, $SITE and $LINK before removing leftover files."
+   fi
+   echo 'No managed Config-Checker installation found.'
+   return 0
+ fi
  local domain backup; domain=$(cat "$DIR/domain"); valid_domain "$domain" || die 'Invalid stored domain.'
  confirm "Permanently remove Config-Checker, its subscription and site ($domain)?" || return 0
  # Remove only this managed site; never remove shared packages or unrelated certificates.
@@ -626,14 +633,14 @@ submenu(){ local section=$1 choice
  while true; do
   header "$section"
   case $section in
-   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\nEnter) Back\n';;
-   Subscription) printf '1) Change Subscription\n2) Refresh Interval\nEnter) Back\n';;
-   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\nEnter) Back\n';;
-   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\nEnter) Back\n';;
-   Monitoring) printf '1) Check Interval\n2) Check Method\nEnter) Back\n';;
-   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\nEnter) Back\n';;
+   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\n';;
+   Subscription) printf '1) Change Subscription\n2) Refresh Interval\n';;
+   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\n';;
+   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\n';;
+   Monitoring) printf '1) Check Interval\n2) Check Method\n';;
+   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\n';;
   esac
-  choice=$(ask 'Select an option') || return 0; [[ -n $choice && $choice != 0 ]] || return 0
+  choice=$(ask 'Select an option (Enter to go back)') || return 0; [[ -n $choice && $choice != 0 ]] || return 0
   case "$section:$choice" in
    Manage:1) submenu Subscription;; Manage:2) submenu Dashboard;; Manage:3) submenu 'SSL & Domain';; Manage:4) run_action restart_service;; Manage:5) run_action compose logs --tail=100;;
    Subscription:1) run_action set_subscription;; Subscription:2) run_action set_number SUBSCRIPTION_UPDATE_INTERVAL 'Refresh interval' 300;;
@@ -652,8 +659,8 @@ menu(){ local choice state
    state=$(docker inspect -f '{{.State.Status}}' config-checker 2>/dev/null || echo unknown)
    printf 'Service: %s\nDomain: https://%s\n\n' "$state" "$(cat "$DIR/domain")"
   else printf 'Service: Not installed\n\n'; fi
-  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\nEnter) Exit\n'
-  choice=$(ask 'Select an option') || return 0
+  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\n'
+  choice=$(ask 'Select an option (Enter to exit)') || return 0
   case $choice in
    1) if installed; then echo 'Already installed. Use Manage or Monitoring.'; wait_key; else run_action install_service; fi;;
    2) run_action uninstall_service;;
