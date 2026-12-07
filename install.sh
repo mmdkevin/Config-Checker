@@ -29,7 +29,7 @@ health(){
  return 1
 }
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.3.0
+VERSION=2.3.1
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -119,7 +119,7 @@ write_native_assets(){
  # The old generated template is archived by migration, not served anymore.
  rm -f "$DIR/custom/index.html" "$DIR/custom/custom.css"
  cat > "$DIR/custom/cc-native.js" <<'CC_NATIVE_JS'
-/* Config-Checker v2.3.0: additive localization for the unmodified upstream dashboard. */
+/* Config-Checker v2.3.1: additive localization for the unmodified upstream dashboard. */
 (() => {
   'use strict';
   const brand = window.CC_BRAND || {};
@@ -278,7 +278,7 @@ import pathlib,re,sys
 p=pathlib.Path(sys.argv[1]); s=p.read_text()
 # Replace the exact managed injection from v2.1/v2.2; refuse unknown custom directives.
 managed=r'''(?m)^([ \t]*)sub_filter '<head>' '<head><script src="/static/cc-brand\.js(?:\?v=[0-9.]+)?"></script><script src="/static/cc-native\.js(?:\?v=[0-9.]+)?"></script>';[ \t]*$'''
-replacement='''sub_filter '<head>' '<head><script src="/static/cc-brand.js?v=2.3.0"></script><script src="/static/cc-native.js?v=2.3.0"></script>';'''
+replacement='''sub_filter '<head>' '<head><script src="/static/cc-brand.js?v=2.3.1"></script><script src="/static/cc-native.js?v=2.3.1"></script>';'''
 if 'cc-native.js' in s:
  if len(re.findall(managed,s))!=1: raise SystemExit('Unknown dashboard injection; refusing to overwrite it.')
  p.write_text(re.sub(managed,lambda m:m.group(1)+replacement,s)); raise SystemExit(0)
@@ -409,20 +409,20 @@ ensure_native_legacy(){
 }
 # Update only the web assets and managed Nginx injection; no container restart.
 ensure_native(){
- if [[ -f $DIR/.manager-native-v23 ]] && grep -Fq 'Config-Checker v2.3.0:' "$DIR/custom/cc-native.js" && grep -Fq 'cc-native.js?v=2.3.0' "$SITE"; then return 0; fi
+ if [[ -f $DIR/.manager-native-v231 ]] && grep -Fq 'Config-Checker v2.3.1:' "$DIR/custom/cc-native.js" && grep -Fq 'cc-native.js?v=2.3.1' "$SITE"; then return 0; fi
  ensure_native_legacy || return 1
  local backup pid rc=0
  [[ -f $SITE && -L $LINK && $(readlink -f "$LINK") == "$SITE" ]] || die 'Managed Nginx site missing. Inspect before migration.'
- backup=$(mktemp -d /var/tmp/cc-web-v23.XXXXXXXX)
+ backup=$(mktemp -d /var/tmp/cc-web-v231.XXXXXXXX)
  cp -a "$DIR/custom" "$SITE" "$backup/"
  [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
- say 'Applying v2.3 dashboard fixes (no container restart)...'
+ say 'Applying v2.3.1 dashboard fixes (no container restart)...'
  ( set -Eeuo pipefail; write_native_assets; patch_nginx; systemctl reload nginx; verify_ui_revision ) &
  pid=$!
  if wait "$pid"; then
-   touch "$DIR/.manager-native-v23"
+   touch "$DIR/.manager-native-v231"
    rm -rf -- "$backup"
-   say 'v2.3 dashboard fixes applied. Refresh your browser.'
+   say 'v2.3.1 dashboard fixes applied. Refresh your browser.'
  else
    rc=$?; echo 'Dashboard update failed; restoring previous files.' >&2
    find "$DIR/custom" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
@@ -433,13 +433,13 @@ ensure_native(){
    return "$rc"
  fi
 }
-verify_ui_revision(){ verify_ui "${1:-$(cat "$DIR/domain")}" 2.3.0; }
+verify_ui_revision(){ verify_ui "${1:-$(cat "$DIR/domain")}" 2.3.1; }
 # Verify injection on the real dashboard, including private mode without exposing credentials.
-verify_ui(){
- local d auth response asset revision=${2:-} suffix=''
+verify_ui_once(){
+ local d auth response asset revision=${2:-$VERSION} suffix=''
  [[ -z $revision ]] || suffix="?v=$revision"
  d=${1:-$(cat "$DIR/domain")}
- local -a route=(--noproxy "*" --silent --show-error --fail --max-time 10 --resolve "$d:443:127.0.0.1")
+ local -a route=(--noproxy "*" --http1.1 --header "Connection: close" --silent --show-error --fail --connect-timeout 5 --max-time 10 --resolve "$d:443:127.0.0.1")
  # curl reads credentials from stdin (not the process list).
  auth=$(python3 - "$DIR/.env" <<'CC_AUTH_PY'
 import pathlib,re,sys,json
@@ -451,12 +451,23 @@ for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
 print('user = '+json.dumps(v.get('METRICS_USERNAME','admin')+':'+v.get('METRICS_PASSWORD',''),ensure_ascii=False))
 CC_AUTH_PY
  )
- response=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/") || return 1
+ response=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/") || { echo "HTTPS dashboard request failed (/)." >&2; return 1; }
  [[ $response == *"/static/cc-native.js$suffix"* && $response == *"/static/cc-brand.js$suffix"* ]] || { echo 'Native scripts not injected into dashboard.' >&2; return 1; }
- asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js$suffix") || return 1
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js$suffix") || { echo "HTTPS asset request failed (cc-native.js)." >&2; return 1; }
  [[ $asset == *'cc-language-button'* && $asset == "$(cat "$DIR/custom/cc-native.js")" ]] || { echo 'Native JavaScript asset not served.' >&2; return 1; }
- asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js$suffix") || return 1
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js$suffix") || { echo "HTTPS asset request failed (cc-brand.js)." >&2; return 1; }
  [[ $asset == *'window.CC_BRAND'* && $asset == "$(cat "$DIR/custom/cc-brand.js")" ]] || { echo 'Branding asset not served.' >&2; return 1; }
+}
+# A successful nginx reload command does not mean the new workers are ready yet.
+# Retry full content validation; never accept partial TLS responses or bypass certificate checks.
+verify_ui(){
+ local attempt details
+ for ((attempt=1; attempt<=6; attempt++)); do
+   if details=$(verify_ui_once "$@" 2>&1); then return 0; fi
+   if ((attempt < 6)); then sleep 2; fi
+ done
+ printf 'Dashboard verification failed after %s attempts. Last error:\n%s\n' "$((attempt-1))" "$details" >&2
+ return 1
 }
 
 check_security(){
@@ -590,7 +601,7 @@ if ! nginx -t; then rm -f "$LINK"; die 'Nginx configuration failed; existing run
 systemctl reload nginx
 enable_tls
 verify_ui_revision
-touch "$DIR/.manager-native-v23"
+touch "$DIR/.manager-native-v231"
 say 'Installation complete'
 printf 'Dashboard: https://%s\nMetrics user: admin\nCredentials: %s/.env (root only)\nSource: https://%s/source\n' "$domain" "$DIR" "$domain"
 if [[ $generated == true ]]; then printf 'Generated password stored in .env; not printed to terminal.\n'; fi
