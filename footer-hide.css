@@ -1,4 +1,0 @@
-/* Optional presentation-only override; upstream source and license remain unchanged. */
-footer, .footer:not(footer *) {
-    display: none !important;
-}
