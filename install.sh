@@ -30,7 +30,7 @@ health(){
  return 1
 }
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.2.2
+VERSION=2.2.3
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -221,11 +221,11 @@ write_native_assets(){
   function branding(){
     if(typeof brand.title==='string' && brand.title){
       const h=document.querySelector('header h1,.header h1,.header-title h1,h1');
-      if(h && !h.hasAttribute('data-cc-brand')){
+      if(h){
         const n=[...h.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());
-        if(n){n.nodeValue=brand.title;h.setAttribute('data-cc-brand','title');}
-        else if(h.childElementCount===0){h.textContent=brand.title;h.setAttribute('data-cc-brand','title');}
-        else {const t=[...h.querySelectorAll('span')].find(x=>x.childElementCount===0&&x.textContent.trim());if(t){t.textContent=brand.title;t.setAttribute('data-cc-brand','title');}}
+        if(n){if(n.nodeValue!==brand.title)n.nodeValue=brand.title;h.setAttribute('data-cc-brand','title');}
+        else if(h.childElementCount===0){if(h.textContent!==brand.title)h.textContent=brand.title;h.setAttribute('data-cc-brand','title');}
+        else {const t=[...h.querySelectorAll('span')].find(x=>x.childElementCount===0&&x.textContent.trim());if(t){if(t.textContent!==brand.title)t.textContent=brand.title;t.setAttribute('data-cc-brand','title');}}
       }
       if(document.title!==brand.title)document.title=brand.title;
     }
@@ -257,10 +257,10 @@ write_native_assets(){
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 CC_NATIVE_JS
- chmod 644 "$DIR/custom/cc-native.js"
+ chmod 644 "$DIR/custom/cc-native.js" || return 1
  # Ensure a public settings file exists; it must never contain credentials.
  local footer_mode
- footer_mode=$(brand_get footerMode hide)
+ footer_mode=$(brand_get footerMode hide) || return 1
  [[ $footer_mode == custom ]] || footer_mode=hide
  brand_set footerMode "$footer_mode"
 }
@@ -334,23 +334,29 @@ brand(){
  *) die 'Invalid footer choice.';; esac
 }
 set_custom_footer(){ brand_set footerText "$1"; brand_set footerMode custom; }
-# Compare actual changes before touching the container. Appearance assets are bind-mounted.
+# The checker loads custom assets at startup, so changed assets require a restart.
 apply_change(){
  local backup rc=0 pid
  backup=$(mktemp -d /var/tmp/cc-change.XXXXXXXX)
  cp -a "$DIR/.env" "$DIR/compose.yml" "$DIR/custom" "$backup/"
  [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
  ( set -Eeuo pipefail
-   "$@"
+   "$@" || exit $?
    if ! cmp -s "$DIR/.env" "$backup/.env" || ! cmp -s "$DIR/compose.yml" "$backup/compose.yml"; then
-     compose config --quiet
+     compose config --quiet || exit $?
      touch "$backup/restart-attempted"
-     compose up -d --force-recreate --pull never
-     health; check_security
-   elif diff -qr "$DIR/custom" "$backup/custom" >/dev/null && { cmp -s "$DIR/branding.json" "$backup/branding.json" || [[ ! -e $DIR/branding.json && ! -e $backup/branding.json ]]; }; then
+     compose up -d --force-recreate --pull never || exit $?
+     health || exit $?
+     check_security || exit $?
+   elif ! diff -qr "$DIR/custom" "$backup/custom" >/dev/null; then
+     touch "$backup/restart-attempted"
+     compose restart || exit $?
+     health || exit $?
+     check_security || exit $?
+   elif cmp -s "$DIR/branding.json" "$backup/branding.json" || [[ ! -e $DIR/branding.json && ! -e $backup/branding.json ]]; then
      touch "$backup/no-change"; exit 0
    fi
-   if [[ -f /etc/letsencrypt/live/$(cat "$DIR/domain")/fullchain.pem ]]; then verify_ui; fi
+   if [[ -f /etc/letsencrypt/live/$(cat "$DIR/domain")/fullchain.pem ]]; then verify_ui || exit $?; fi
  ) &
  pid=$!
  if wait "$pid"; then
@@ -399,7 +405,7 @@ CC_BRAND_PY
  fi
  write_native_assets
 }
-ensure_native(){
+ensure_native_previous(){
  [[ -f $DIR/.manager-native-v22 ]] && return 0
  if [[ -f $DIR/.manager-native-v21 ]]; then
    confirm 'Apply v2.2 dashboard and manager fixes (keep existing settings)?' || return 1
@@ -433,6 +439,12 @@ ensure_native(){
    return "$rc"
  fi
 }
+ensure_native(){
+ ensure_native_previous || return 1
+ [[ -f $DIR/.manager-native-v223 ]] && return 0
+ apply_change write_native_assets || return 1
+ touch "$DIR/.manager-native-v223"
+}
 # Verify injection on the real dashboard, including private mode without exposing credentials.
 verify_ui(){
  local d auth response asset
@@ -454,7 +466,7 @@ CC_AUTH_PY
  asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js") || return 1
  [[ $asset == *'cc-language-button'* ]] || { echo 'Native JavaScript asset not served.' >&2; return 1; }
  asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js") || return 1
- [[ $asset == *'window.CC_BRAND'* ]] || { echo 'Branding asset not served.' >&2; return 1; }
+ [[ $asset == "$(cat "$DIR/custom/cc-brand.js")" ]] || { echo 'Served branding asset does not match the saved settings.' >&2; return 1; }
 }
 
 check_security(){
@@ -555,9 +567,10 @@ chmod 600 "$DIR/.env"
 printf '%s\n' "$domain" > "$DIR/domain"
 printf '%s\n' "$email" > "$DIR/email"
 brand_set footerMode hide
+brand_set title 'Config Checker'
 write_native_assets
 write_compose host
-touch "$DIR/.manager-native-v21" "$DIR/.manager-native-v22"
+touch "$DIR/.manager-native-v21" "$DIR/.manager-native-v22" "$DIR/.manager-native-v223"
 local_command
 say 'Starting checker'
 compose config --quiet
