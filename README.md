@@ -1,65 +1,79 @@
 <div dir="rtl">
 
-# Config Checker Installer
+# Config-Checker v2.0
 
-نصب خودکار داشبورد مانیتورینگ کانفیگ‌های VPN با Docker، Nginx و HTTPS. این پروژه یک نصب‌کننده مستقل برای [Xray Checker](https://github.com/kutovoys/xray-checker) است، نه جایگزین هسته آن.
+نصب و مدیریت خودکار داشبورد مانیتورینگ کانفیگ‌های VPN بر پایه [Xray Checker](https://github.com/kutovoys/xray-checker). منوی مدیریتی انگلیسی و داشبورد دو زبانه فارسی/انگلیسی.
 
-## پیش‌نیازها
+## نصب و مدیریت
 
-- سرور Ubuntu یا Debian با systemd و دسترسی root
-- رکورد A دامنه که به IPv4 سرور اشاره کند (برای صدور اولیه SSL بهتر است CDN خاموش باشد). اگر AAAA دارید، باید IPv6 به‌درستی به همین سرویس برسد؛ در غیر این صورت آن را حذف کنید.
-- پورت‌های 80 و 443 از اینترنت در دسترس باشند و Nginx بتواند روی آن‌ها سرویس دهد.
-- دسترسی سرور به مخازن APT، Docker Hub، Let's Encrypt و لینک اشتراک
-- نصب تازه؛ برای جلوگیری از تداخل، اسکریپت روی نصب دستی قبلی اجرا نمی‌شود.
-
-## نصب
+پیش‌نیاز: Ubuntu/Debian با systemd، دسترسی root، دامنه با DNS صحیح و دسترسی اینترنتی به پورت‌های 80 و 443. برای صدور اولیه SSL، مسیر HTTP چالش Let's Encrypt باید در دسترس باشد. ابتدا محتوای اسکریپت را بررسی کنید.
 
 </div>
 
 ```bash
-# Run on the VPS as root, after uploading install.sh
-bash install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh)
 ```
 
 <div dir="rtl">
 
-در زمان نصب دامنه، لینک اشتراک، رمز Metrics (اختیاری)، ایمیل SSL، عمومی یا خصوصی بودن داشبورد و حالت فوتر پرسیده می‌شود. در صورت خالی گذاشتن رمز، یک رمز تصادفی ساخته و در فایل محافظت‌شده ذخیره می‌شود. اسکریپت DNS یا فایروال ارائه‌دهنده را تغییر نمی‌دهد.
-
-## مدیریت
+گزینه Install را انتخاب کنید. دامنه، سابسکریپشن، رمز، ایمیل SSL، نوع دسترسی و فوتر پرسیده می‌شوند. بعد از نصب، منو با دستور زیر باز می‌شود:
 
 </div>
 
 ```bash
-bash install.sh --status  # Container and local health
-bash install.sh --update  # Pull current upstream image
-bash install.sh --brand   # Hide, customize or restore footer
-bash install.sh --ssl     # Retry TLS after DNS/ACME issues
+config-checker
 ```
 
 <div dir="rtl">
 
-فایل‌های نصب در مسیر زیر قرار می‌گیرند. برای تغییر لینک یا رمز، فایل محیط را با دسترسی root ویرایش و کانتینر را بازسازی کنید. محتوای آن را در GitHub یا لاگ عمومی منتشر نکنید.
+## منو
 
 </div>
 
-```bash
-cd /opt/config-checker
-nano .env
-docker compose up -d --force-recreate
-docker compose logs --tail=30
+```text
+1) Install
+2) Uninstall
+3) Manage
+   ├─ Subscription
+   ├─ Dashboard
+   ├─ SSL & Domain
+   ├─ Restart
+   ├─ Logs
+   └─ Status
+4) Settings
+   ├─ Monitoring
+   └─ Network Mode
+5) Appearance
+   ├─ Dashboard title
+   ├─ Logo (PNG)
+   ├─ Favicon (ICO)
+   ├─ Footer
+   ├─ Default color theme
+   └─ Reset appearance
+0) Exit
 ```
 
 <div dir="rtl">
 
-## نصب دستی موجود
+## مهاجرت از نسخه اول
 
-اگر قبلاً Xray Checker را در مسیر قدیمی نصب کرده‌اید، نصب‌کننده را روی آن اجرا نکنید. برای تغییر فوتر، فایل CSS نمونه را در پوشه custom نصب موجود کپی کنید و قابلیت Custom Assets را در Compose فعال کنید (راهنمای انگلیسی پایین). تغییر ظاهر با CSS انجام می‌شود؛ سورس هسته تغییر نمی‌کند. کلاس فوتر بسته به نسخه ممکن است تغییر کند؛ بعد از نصب یا آپدیت در مرورگر کنترل کنید.
+نیازی به حذف نسخه قبلی نصب‌شده با همین اسکریپت نیست. دستور نصب مستقیم را اجرا کنید و پیام مهاجرت را تأیید کنید. نسخه دوم از تنظیمات قبلی در مسیر `/opt/config-checker` نسخه پشتیبان خصوصی تهیه می‌کند، فایل محیط، دامنه، گواهی SSL، شبکه و ایمیج موجود را حفظ می‌کند و قالب داشبورد را جایگزین می‌کند. مقادیر قابل مدیریت نسخه اول منتقل می‌شوند؛ تغییرات دستی خارج از ساختار استاندارد Compose ممکن است نیاز به ادغام دستی داشته باشند. اگر قالب سفارشی دیگری وجود داشته باشد، مهاجرت متوقف می‌شود. در صورت شکست تست سلامت یا احراز هویت Metrics، اسکریپت تلاش می‌کند تنظیمات قبلی را بازگرداند. مسیر پشتیبان در ترمینال نمایش داده می‌شود. آن را عمومی نکنید.
 
-## امنیت و مجوز
+## داشبورد
 
-حالت Host Network به‌صورت پیش‌فرض فعال است، چون در محیط موردنظر مشکل ارتباط Docker با CDN را برطرف کرد. داشبورد روی localhost گوش می‌دهد و Nginx دسترسی HTTPS را فراهم می‌کند. API و Metrics باید همچنان با احراز هویت محافظت شوند. پورت‌های SOCKS داخلی باید فقط روی loopback باشند؛ پس از نصب با ss بررسی کنید. استفاده از Host Network روی سرور مشترک مستلزم توجه به تداخل پورت‌ها و کاهش جداسازی شبکه است.
+دکمه FA/EN جهت صفحه و زبان برچسب‌های رابط را تغییر می‌دهد؛ انتخاب در مرورگر ذخیره می‌شود. نام کانفیگ‌ها از سابسکریپشن می‌آیند و ترجمه نمی‌شوند. قالب اختصاصی شامل جستجو، آمار آنلاین/آفلاین، پینگ، پوسته روشن/تاریک و تازه‌سازی دوره‌ای است. گزینه Appearance فوتر، عنوان، لوگوی PNG و favicon با فرمت ICO را مدیریت می‌کند. فایل لوگو یا favicon باید روی VPS باشد. تنظیمات ظاهری پیش‌فرض بر انتخاب ذخیره‌شده مرورگر اولویت ندارد.
 
-پروژه اصلی با مجوز AGPL-3.0 منتشر شده و نام و حقوق توسعه‌دهندگان آن محفوظ است. این نصب‌کننده از ایمیج رسمی استفاده می‌کند و تنها استایل جداگانه اضافه می‌کند. لینک سورس پروژه در README و مسیر /source باقی می‌ماند. اگر سورس اصلی را تغییر دادید، الزامات مجوز و ارائه سورس نسخه تغییر یافته را رعایت کنید.
+## امنیت و حذف
+
+سابسکریپشن و رمز در `.env` با دسترسی محدود root ذخیره می‌شوند. Host Network پیش‌فرض است و Metrics روی localhost قرار دارد؛ در Bridge فقط پورت 2112 روی loopback میزبان منتشر می‌شود. API و Metrics محافظت‌شده‌اند. روی میزبان مشترک، تداخل پورت‌ها و آدرس bind پورت‌های SOCKS داخلی را نیز بررسی کنید. لاگ‌ها ممکن است اطلاعات حساس داشته باشند.
+
+Uninstall کانتینر، فایل‌ها و سایت Nginx مربوط به پروژه را حذف می‌کند. حذف گواهی، ایمیج و پشتیبان مهاجرت با تأیید جداگانه است؛ گواهی‌های دامنه‌های قبلی، سرویس‌های مشترک Docker/Nginx/Certbot و DNS عمداً حفظ می‌شوند. تنظیمات دامنه قبلی پس از تغییر موفق دامنه در صورت عدم استفاده می‌توانند جداگانه پاک شوند.
+
+در صورت شکست صدور SSL بعد از ساخت سایت HTTP، از Manage → SSL & Domain → Issue / retry SSL استفاده کنید. اگر نصب پیش از ساخت سایت Nginx شکست خورد، ابتدا علت را بررسی کنید؛ برای نصب تازه پس از یک نصب ناقص می‌توانید از Uninstall استفاده کنید. گزینه Update در منو وجود ندارد. اسکریپت بدون مجوز، مخزن یا سرور دیگری را تغییر نمی‌دهد.
+
+## مجوز و اعتبار
+
+هسته رسمی Xray Checker تحت مجوز AGPL-3.0 است. این پروژه از ایمیج رسمی و قابلیت قالب سفارشی استفاده می‌کند و سورس هسته را تغییر نمی‌دهد. اعتبار و لینک سورس اصلی در این README و مسیر `/source` باقی می‌ماند. [Upstream source and license](https://github.com/kutovoys/xray-checker).
 
 </div>
 
@@ -67,49 +81,25 @@ docker compose logs --tail=30
 
 ## English
 
-An interactive deployment helper for the official Xray Checker Docker image. Defaults: host networking, loopback-only metrics listener (2112), status checks using Cloudflare's 204 endpoint every 60 seconds, 10-second timeout, subscription refresh every 300 seconds, protected metrics, HTTPS through Nginx. No subscription or credential is embedded in this repository.
+Config-Checker v2.0 is a Bash deployment and management wrapper around the official Xray Checker image. It supports a single subscription, protected metrics, HTTPS through Nginx, host or bridge networking and a bilingual custom dashboard. The manager remains English; only the dashboard is bilingual.
 
-### Publish and install
-
-Upload `install.sh`, `README.md`, and `footer-hide.css` to a new public repository. Replace OWNER and REPO with its actual path. Review the script before running as root.
+### Install / open menu
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/install.sh -o install.sh
-bash -n install.sh
-bash install.sh
+bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh)
+config-checker
 ```
 
-### Existing manual deployment: footer only
+Run as root on Debian/Ubuntu with systemd. The domain must resolve to the VPS and ACME HTTP challenges must be reachable. For a standard v1 managed installation, confirm the migration prompt to preserve subscription, credentials, domain, TLS and image while replacing the dashboard template. Custom modifications outside the managed Compose layout require manual review. A root-only backup is retained under `/var/tmp/cc-v1-backup.*`. The installer does not manage DNS or firewall rules.
 
-In `/opt/xray-checker`, create `custom/`, put `footer-hide.css` in `custom/custom.css`, and add the following under the existing service (merge with any existing volumes and environment keys):
+Direct commands: `config-checker install`, `config-checker uninstall`, `config-checker status`, `config-checker logs`, `config-checker restart`. Legacy `--brand` and `--ssl` flags are retained. No Update menu is included.
 
-```yaml
-    volumes:
-      - ./custom:/app/custom:ro
-    environment:
-      WEB_CUSTOM_ASSETS_PATH: "/app/custom"
-```
+The FA/EN control stores language preference in browser local storage and switches RTL/LTR; node names remain unchanged. The new dashboard includes summary counts, search, latency, theme selection and 30-second refresh. Appearance accepts local PNG logos and ICO favicons (up to 2 MiB), custom title, theme defaults and original/custom/hidden footer.
 
-Keep all existing environment entries, network settings and credentials. Then run:
+Uninstall removes the managed container, site, local command and project files; certificate, unused image and recorded migration backup removal are optional. Shared packages and prior-domain certificates are not automatically deleted. Secrets and debug logs must not be shared. Check internal SOCKS bind addresses when using host networking. If certificate issuance fails, use the SSL retry option after fixing DNS/HTTP access.
 
-```bash
-cd /opt/xray-checker
-docker compose up -d --force-recreate
-```
+Upstream: [kutovoys/xray-checker](https://github.com/kutovoys/xray-checker), AGPL-3.0. Custom dashboard built using the [documented template interface](https://xray-checker.kutovoy.dev/configuration/web-customization/); upstream source is unmodified.
 
-This CSS targets common footer selectors; confirm the actual DOM in your version. To restore, remove the custom CSS or set it to an empty file, then restart. For a custom label use `--brand` on managed installations, or edit the existing CSS yourself.
+### Validation scope
 
-### Recovery and verification
-
-If issuance fails, the HTTP site intentionally serves only ACME challenges, not the dashboard. Fix DNS and TCP/80, then rerun `bash install.sh --ssl`. For unrelated partial-install failures, inspect the reported error and local files rather than deleting the installation blindly. Existing services are not deliberately removed. If you have an active server_names_hash_bucket_size directive smaller than needed, adjust it in your existing nginx configuration; the installer does not overwrite that directive.
-
-```bash
-curl -fsS http://127.0.0.1:2112/health
-ss -lntup
-nginx -t
-certbot renew --dry-run
-```
-
-With host networking, ensure checker-owned SOCKS and HTTP listeners bind to loopback only; do not expose them through firewall or cloud security groups. Do not share full logs containing subscription links. Upstream image updates can change behavior or selectors; test in staging before upgrading production.
-
-Upstream: [kutovoys/xray-checker](https://github.com/kutovoys/xray-checker) · [AGPL-3.0 license](https://github.com/kutovoys/xray-checker/blob/main/LICENSE) · [Customization documentation](https://xray-checker.kutovoy.dev/configuration/web-customization/).
+Bash syntax, generated host/bridge YAML, branding JavaScript syntax and Go template rendering with sample data were checked. Real Docker/Nginx/Certbot deployment and the actual upstream image have not been tested in this environment. Test on a staging VPS before production deployment.
