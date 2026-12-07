@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# Config-Checker v2.2
+# Config-Checker v2.3
 
 نصب و مدیریت خودکار [Xray Checker](https://github.com/kutovoys/xray-checker) با قالب اصلی داشبورد، پشتیبانی از زبان فارسی و انگلیسی، گواهی SSL و منوی مدیریتی ساده.
 
@@ -49,7 +49,8 @@ config-checker
    ├─ Dashboard Title
    ├─ Footer Settings
    └─ Default Theme
-Enter) Exit
+
+Press Enter to exit.
 ```
 
 <div dir="rtl">
@@ -58,7 +59,12 @@ Enter) Exit
 
 اگر نسخه قبلی همین اسکریپت نصب است، فایل جدید `install.sh` را در مخزن جایگزین کنید و دستور نصب تک‌خطی بالا را اجرا کنید. پیام اعمال اصلاحات v2.2 یا بازگرداندن ظاهر اصلی را تأیید کنید. برای مهاجرت از v2.1، فقط فایل‌های ظاهری و اسکریپت مدیریتی اصلاح می‌شوند و کانتینر بازسازی نمی‌شود؛ تنظیمات و SSL حفظ می‌شوند. نیازی به Uninstall نیست. اسکریپت تنظیمات، دامنه، SSL و ایمیج موجود را نگه می‌دارد؛ فایل‌های فعلی در پوشه خصوصی `/var/tmp/cc-native-backup.*` پشتیبان‌گیری می‌شوند. قالب بازطراحی‌شده قبلی از مسیر `custom/index.html` حذف می‌شود و در صورت شکست بررسی‌ها، اسکریپت تلاش می‌کند تنظیمات قبلی را بازگرداند. قالب HTML ناشناس بازنویسی نمی‌شود. سفارشی‌سازی‌های خارج از ساختار استاندارد ممکن است نیاز به بررسی دستی داشته باشند.
 
-## تغییرات نسخه 2.2
+## تغییرات نسخه 2.3
+
+- نسخه 2.3 روی نصب مدیریت‌شده v2.2، فایل‌های ظاهری و تزریق Nginx را بدون بازسازی کانتینر یا صدور مجدد SSL اصلاح می‌کند.
+- نسخه فایل‌های JavaScript در URL درج می‌شود. قبل از ثبت موفقیت، محتوای فایل ارائه‌شده از طریق HTTPS محلی با فایل نصب‌شده مقایسه می‌شود.
+- راهنمای Enter به شکل یک خط مستقل پایین منو نمایش داده می‌شود.
+- در صورت نیاز، پس از بروزرسانی صفحه را با Ctrl+F5 تازه کنید.
 
 - دکمه FA/EN در همان گروه کنترل Auto و تغییر تم قرار می‌گیرد.
 - Enter در زیرمنوها بازگشت و در منوی اصلی خروج است.
@@ -79,7 +85,7 @@ Enter) Exit
 
 ## محدوده تست
 
-سینتکس Bash و JavaScript، تغییر زبان و فاصله دکمه‌ها روی نمونه HTML در Chromium و رفتار ورودی خالی، مقدار تکراری، بازگشت با Enter و بازسازی کانتینر با دستورات شبیه‌سازی‌شده بررسی شده‌اند. نسخه دقیق قالب بالادستی در این محیط قابل دریافت نبود؛ محل دکمه در داشبورد واقعی و اجرای Docker و SSL روی VPS هنوز نیاز به تأیید دارند.
+در v2.3 منطق تزریق Nginx برای فایل قدیمی و نصب جدید و تکرارپذیری آن بررسی شد. سینتکس Bash و JavaScript، تغییر زبان و فاصله دکمه‌ها روی نمونه HTML در Chromium و رفتار ورودی خالی، مقدار تکراری، بازگشت با Enter و بازسازی کانتینر با دستورات شبیه‌سازی‌شده بررسی شده‌اند. نسخه دقیق قالب بالادستی در این محیط قابل دریافت نبود؛ محل دکمه در داشبورد واقعی و اجرای Docker و SSL روی VPS هنوز نیاز به تأیید دارند.
 
 </div>
 
@@ -98,12 +104,14 @@ config-checker
 
 Run as root on Debian/Ubuntu with systemd. The domain must resolve to the VPS and HTTP ACME challenges must be reachable. For an existing managed v1 or v2 installation, run the remote script and confirm migration. For v2.1, the v2.2 fixes update the bind-mounted assets and manager without recreating the container. It backs up configuration and the previous template, restores the embedded upstream UI, preserves credentials, domain, TLS and image, and attempts rollback if checks fail. No uninstall or image upgrade is required.
 
-### v2.2 fixes
+### v2.3 fixes
+
+Existing managed v2.2 installations receive a web-assets-only migration with revisioned JavaScript URLs, a Nginx reload, and verification of the served content before marking the migration successful. No checker restart, subscription change, or certificate reissuance is required. Menu navigation hints appear as separate lines. Refresh the browser with Ctrl+F5 if necessary.
 
 The language button is anchored beside the existing Auto/theme controls. Enter returns from submenus and exits the main menu. Empty or unchanged settings do not save or recreate the container. Temporary readiness errors are suppressed, while final failures remain visible. New installs hide the footer without asking; the only footer options are Hide and Custom. Existing custom footers are preserved. Appearance-only edits do not recreate the container.
 
 The manager exposes only the options listed above. A single subscription is supported. New installs use host networking with loopback metrics binding; existing network configuration is preserved. TLS renewal is automatic through Certbot. Direct commands: `config-checker install`, `config-checker uninstall`, `config-checker restart`, `config-checker logs`. Legacy `--brand` and `--ssl` remain shortcuts for the approved actions.
 
-The upstream embedded HTML, CSS and application logic remain in place. Nginx inserts two local JavaScript assets into the native HTML head. Localization translates recognized UI text and stores the language preference without changing the native grid or replacing the page. Custom title, footer and default theme are optional. Theme defaults rely on the upstream theme preference mechanism. Unrecognized or version-specific labels may remain English. The v2.2 Bash and JS syntax, Chromium DOM fixture (including button spacing and language switching), and mocked manager actions were tested. Browser storage was simulated in the fixture. The real upstream dashboard and VPS Docker/SSL execution still require verification.
+The upstream embedded HTML, CSS and application logic remain in place. Nginx inserts two local JavaScript assets into the native HTML head. Localization translates recognized UI text and stores the language preference without changing the native grid or replacing the page. Custom title, footer and default theme are optional. Theme defaults rely on the upstream theme preference mechanism. Unrecognized or version-specific labels may remain English. The v2.3 Bash and JS syntax, revisioned Nginx injection on old/new configuration fixtures, and the previous v2.2, Chromium DOM fixture (including button spacing and language switching), and mocked manager actions were tested. Browser storage was simulated in the fixture. The real upstream dashboard and VPS Docker/SSL execution still require verification.
 
 Upstream: [kutovoys/xray-checker](https://github.com/kutovoys/xray-checker) (AGPL-3.0). The engine and embedded template are not modified; this wrapper adds external localization and management. Original source is also linked at `/source` on the deployed site.

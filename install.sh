@@ -29,7 +29,7 @@ health(){
  return 1
 }
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.2.0
+VERSION=2.3.0
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -119,7 +119,7 @@ write_native_assets(){
  # The old generated template is archived by migration, not served anymore.
  rm -f "$DIR/custom/index.html" "$DIR/custom/custom.css"
  cat > "$DIR/custom/cc-native.js" <<'CC_NATIVE_JS'
-/* Config-Checker: additive localization for the unmodified upstream dashboard. */
+/* Config-Checker v2.3.0: additive localization for the unmodified upstream dashboard. */
 (() => {
   'use strict';
   const brand = window.CC_BRAND || {};
@@ -183,30 +183,38 @@ write_native_assets(){
     const header=document.querySelector('header,.header,.page-header,.dashboard-header');
     const buttons=[...(header||document).querySelectorAll('button')];
     const signature=e=>[e.id,e.className,e.title,e.getAttribute('aria-label'),e.getAttribute('x-on:click'),e.getAttribute('@click'),e.getAttribute('onclick')].join(' ');
-    // Auto and theme are already in a native control group. Anchor to the actual
-    // button, not the header (which distributes its children with flex spacing).
-    const autoButton=buttons.find(e=>/^(auto|خودکار)$/i.test(e.textContent.trim())||/auto.?refresh/i.test(signature(e)));
-    let themeButton=buttons.find(e=>/theme|dark mode|light mode|toggle.?dark|پوسته/i.test(signature(e)));
-    if(!themeButton && autoButton){
-      const siblings=[...autoButton.parentElement.querySelectorAll('button')].filter(e=>e!==autoButton);
-      if(siblings.length===1)themeButton=siblings[0];
+    // Start from the actual Auto control, not an arbitrary theme-related button.
+    const autoButton=buttons.find(e=>/^(auto|خودکار)$/i.test(e.textContent.trim()))||buttons.find(e=>/auto.?refresh/i.test(signature(e)));
+    if(!autoButton)return;
+    const isTheme=e=>/theme|dark mode|light mode|toggle.?dark|پوسته/i.test(signature(e));
+    let themeButton, group=autoButton.parentElement, autoItem=autoButton, themeItem;
+    // Prefer the nearest shared container; do not move the controls out of their native scope.
+    for(let depth=0;group&&depth<4;depth++,group=group.parentElement){
+      const peers=[...group.querySelectorAll('button')].filter(e=>e!==autoButton);
+      themeButton=peers.find(isTheme)||(peers.length===1?peers[0]:null);
+      if(themeButton){
+        autoItem=[...group.children].find(e=>e===autoButton||e.contains(autoButton));
+        themeItem=[...group.children].find(e=>e===themeButton||e.contains(themeButton));
+        if(autoItem&&themeItem&&autoItem!==themeItem)break;
+      }
+      themeButton=null;
+      if(group===header)break;
     }
-    const anchor=themeButton||autoButton||buttons.at(-1);
+    if(!themeButton||!group)return;
     const button=document.createElement('button');button.type='button';button.id='cc-language-button';button.setAttribute('translate','no');
-    if(anchor && typeof anchor.className==='string') button.className=anchor.className;
-    Object.assign(button.style,{fontFamily:'inherit',fontWeight:'600',fontSize:'12px',minWidth:'36px',minHeight:'32px',padding:'4px 8px',cursor:'pointer',direction:'ltr',flex:'0 0 auto',marginInlineStart:'0',marginInlineEnd:'0'});
-    if(!anchor) Object.assign(button.style,{background:'var(--bg-secondary,transparent)',color:'var(--text-primary,currentColor)',border:'1px solid var(--border,#71717a)',borderRadius:'8px'});
-    if(anchor) {
-      anchor.insertAdjacentElement('afterend',button);
-      // Match existing spacing if the native group does not define a gap.
-      const parent=anchor.parentElement, style=getComputedStyle(parent);
+    if(typeof themeButton.className==='string')button.className=themeButton.className;
+    Object.assign(button.style,{fontFamily:'inherit',fontWeight:'600',fontSize:'12px',minWidth:'36px',minHeight:'32px',padding:'4px 8px',cursor:'pointer',direction:'ltr',flex:'0 0 auto',margin:'0'});
+    const style=getComputedStyle(group);
+    // If controls share a justify-between header or a stretched flex group,
+    // keep the existing Auto/theme elements together in one compact flex item.
+    if(autoItem.nextElementSibling===themeItem && (group.children.length>2||/space-(between|around|evenly)/.test(style.justifyContent))){
+      const wrap=document.createElement('div');wrap.id='cc-header-controls';
+      Object.assign(wrap.style,{display:'inline-flex',alignItems:'center',gap:parseFloat(style.columnGap)>0?style.columnGap:'8px',flex:'0 0 auto',marginInlineStart:'auto'});
+      group.insertBefore(wrap,autoItem);wrap.append(autoItem,themeItem,button);
+    } else {
+      themeItem.insertAdjacentElement('afterend',button);
       if(!parseFloat(style.columnGap))button.style.marginInlineStart='8px';
-    } else if(header) {
-      // Never create a third direct child of a justify-between header.
-      const controls=header.querySelector('.header-controls,.header-actions,.controls,.actions');
-      if(controls)controls.append(button);
-      else return;
-    } else { return; }
+    }
     button.addEventListener('click',()=>{lang=lang==='fa'?'en':'fa';put(langKey,lang);apply();});
     if(firstTheme){
       firstTheme=false;
@@ -268,12 +276,17 @@ patch_nginx(){
  python3 - "$SITE" <<'CC_NGINX_PY' || return 1
 import pathlib,re,sys
 p=pathlib.Path(sys.argv[1]); s=p.read_text()
-if 'cc-native.js' in s: raise SystemExit(0)
+# Replace the exact managed injection from v2.1/v2.2; refuse unknown custom directives.
+managed=r'''(?m)^([ \t]*)sub_filter '<head>' '<head><script src="/static/cc-brand\.js(?:\?v=[0-9.]+)?"></script><script src="/static/cc-native\.js(?:\?v=[0-9.]+)?"></script>';[ \t]*$'''
+replacement='''sub_filter '<head>' '<head><script src="/static/cc-brand.js?v=2.3.0"></script><script src="/static/cc-native.js?v=2.3.0"></script>';'''
+if 'cc-native.js' in s:
+ if len(re.findall(managed,s))!=1: raise SystemExit('Unknown dashboard injection; refusing to overwrite it.')
+ p.write_text(re.sub(managed,lambda m:m.group(1)+replacement,s)); raise SystemExit(0)
 pattern=r'(?m)^([ \t]*)proxy_pass http://127\.0\.0\.1:2112;[ \t]*$'
 if len(re.findall(pattern,s))!=1: raise SystemExit('Expected one managed Nginx proxy location; use Issue SSL for a partial install.')
 def patch(m):
  i=m.group(1)
- return m.group(0)+'\n'+i+'proxy_set_header Accept-Encoding "";\n'+i+"sub_filter '<head>' '<head><script src=\"/static/cc-brand.js\"></script><script src=\"/static/cc-native.js\"></script>';\n"+i+'sub_filter_once on;'
+ return m.group(0)+'\n'+i+'proxy_set_header Accept-Encoding "";\n'+i+replacement+'\n'+i+'sub_filter_once on;'
 p.write_text(re.sub(pattern,patch,s))
 CC_NGINX_PY
  nginx -t
@@ -360,7 +373,7 @@ CC_BRAND_PY
  fi
  write_native_assets
 }
-ensure_native(){
+ensure_native_legacy(){
  [[ -f $DIR/.manager-native-v22 ]] && return 0
  if [[ -f $DIR/.manager-native-v21 ]]; then
    confirm 'Apply v2.2 dashboard and manager fixes (keep existing settings)?' || return 1
@@ -394,9 +407,37 @@ ensure_native(){
    return "$rc"
  fi
 }
+# Update only the web assets and managed Nginx injection; no container restart.
+ensure_native(){
+ if [[ -f $DIR/.manager-native-v23 ]] && grep -Fq 'Config-Checker v2.3.0:' "$DIR/custom/cc-native.js" && grep -Fq 'cc-native.js?v=2.3.0' "$SITE"; then return 0; fi
+ ensure_native_legacy || return 1
+ local backup pid rc=0
+ [[ -f $SITE && -L $LINK && $(readlink -f "$LINK") == "$SITE" ]] || die 'Managed Nginx site missing. Inspect before migration.'
+ backup=$(mktemp -d /var/tmp/cc-web-v23.XXXXXXXX)
+ cp -a "$DIR/custom" "$SITE" "$backup/"
+ [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
+ say 'Applying v2.3 dashboard fixes (no container restart)...'
+ ( set -Eeuo pipefail; write_native_assets; patch_nginx; systemctl reload nginx; verify_ui_revision ) &
+ pid=$!
+ if wait "$pid"; then
+   touch "$DIR/.manager-native-v23"
+   rm -rf -- "$backup"
+   say 'v2.3 dashboard fixes applied. Refresh your browser.'
+ else
+   rc=$?; echo 'Dashboard update failed; restoring previous files.' >&2
+   find "$DIR/custom" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+   cp -a "$backup/custom/." "$DIR/custom/"
+   if [[ -f $backup/branding.json ]]; then cp -a "$backup/branding.json" "$DIR/"; else rm -f "$DIR/branding.json"; fi
+   cp -a "$backup/$(basename "$SITE")" "$SITE"
+   if nginx -t && systemctl reload nginx; then rm -rf -- "$backup"; else echo "Nginx rollback needs attention: $backup" >&2; fi
+   return "$rc"
+ fi
+}
+verify_ui_revision(){ verify_ui "${1:-$(cat "$DIR/domain")}" 2.3.0; }
 # Verify injection on the real dashboard, including private mode without exposing credentials.
 verify_ui(){
- local d auth response asset
+ local d auth response asset revision=${2:-} suffix=''
+ [[ -z $revision ]] || suffix="?v=$revision"
  d=${1:-$(cat "$DIR/domain")}
  local -a route=(--noproxy "*" --silent --show-error --fail --max-time 10 --resolve "$d:443:127.0.0.1")
  # curl reads credentials from stdin (not the process list).
@@ -411,11 +452,11 @@ print('user = '+json.dumps(v.get('METRICS_USERNAME','admin')+':'+v.get('METRICS_
 CC_AUTH_PY
  )
  response=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/") || return 1
- [[ $response == *'/static/cc-native.js'* && $response == *'/static/cc-brand.js'* ]] || { echo 'Native scripts not injected into dashboard.' >&2; return 1; }
- asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js") || return 1
- [[ $asset == *'cc-language-button'* ]] || { echo 'Native JavaScript asset not served.' >&2; return 1; }
- asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js") || return 1
- [[ $asset == *'window.CC_BRAND'* ]] || { echo 'Branding asset not served.' >&2; return 1; }
+ [[ $response == *"/static/cc-native.js$suffix"* && $response == *"/static/cc-brand.js$suffix"* ]] || { echo 'Native scripts not injected into dashboard.' >&2; return 1; }
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-native.js$suffix") || return 1
+ [[ $asset == *'cc-language-button'* && $asset == "$(cat "$DIR/custom/cc-native.js")" ]] || { echo 'Native JavaScript asset not served.' >&2; return 1; }
+ asset=$(printf '%s\n' "$auth" | curl --config - "${route[@]}" "https://$d/static/cc-brand.js$suffix") || return 1
+ [[ $asset == *'window.CC_BRAND'* && $asset == "$(cat "$DIR/custom/cc-brand.js")" ]] || { echo 'Branding asset not served.' >&2; return 1; }
 }
 
 check_security(){
@@ -548,7 +589,8 @@ ln -s "$SITE" "$LINK"
 if ! nginx -t; then rm -f "$LINK"; die 'Nginx configuration failed; existing running config left untouched.'; fi
 systemctl reload nginx
 enable_tls
-verify_ui
+verify_ui_revision
+touch "$DIR/.manager-native-v23"
 say 'Installation complete'
 printf 'Dashboard: https://%s\nMetrics user: admin\nCredentials: %s/.env (root only)\nSource: https://%s/source\n' "$domain" "$DIR" "$domain"
 if [[ $generated == true ]]; then printf 'Generated password stored in .env; not printed to terminal.\n'; fi
@@ -626,12 +668,12 @@ submenu(){ local section=$1 choice
  while true; do
   header "$section"
   case $section in
-   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\nEnter) Back\n';;
-   Subscription) printf '1) Change Subscription\n2) Refresh Interval\nEnter) Back\n';;
-   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\nEnter) Back\n';;
-   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\nEnter) Back\n';;
-   Monitoring) printf '1) Check Interval\n2) Check Method\nEnter) Back\n';;
-   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\nEnter) Back\n';;
+   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\n\nPress Enter to go back.\n';;
+   Subscription) printf '1) Change Subscription\n2) Refresh Interval\n\nPress Enter to go back.\n';;
+   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\n\nPress Enter to go back.\n';;
+   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\n\nPress Enter to go back.\n';;
+   Monitoring) printf '1) Check Interval\n2) Check Method\n\nPress Enter to go back.\n';;
+   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\n\nPress Enter to go back.\n';;
   esac
   choice=$(ask 'Select an option') || return 0; [[ -n $choice && $choice != 0 ]] || return 0
   case "$section:$choice" in
@@ -652,7 +694,7 @@ menu(){ local choice state
    state=$(docker inspect -f '{{.State.Status}}' config-checker 2>/dev/null || echo unknown)
    printf 'Service: %s\nDomain: https://%s\n\n' "$state" "$(cat "$DIR/domain")"
   else printf 'Service: Not installed\n\n'; fi
-  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\nEnter) Exit\n'
+  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\n\nPress Enter to exit.\n'
   choice=$(ask 'Select an option') || return 0
   case $choice in
    1) if installed; then echo 'Already installed. Use Manage or Monitoring.'; wait_key; else run_action install_service; fi;;
