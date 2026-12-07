@@ -13,11 +13,23 @@ trap 'echo "Failed at line $LINENO. Review the error above. No success is assume
 say(){ printf '\n==> %s\n' "$*"; }
 die(){ printf 'Error: %s\n' "$*" >&2; exit 1; }
 ask(){ local label=$1 default=${2:-} answer; read -r -p "$label${default:+ [$default]}: " answer </dev/tty || exit 1; printf '%s' "${answer:-$default}"; }
+# Management prompts differ from installation: Enter cancels rather than accepting a default.
+ask_edit(){ local label=$1 current=${2:-} answer; read -r -p "$label${current:+ [$current]} (Enter = cancel): " answer </dev/tty || return 1; [[ $answer =~ ^[[:space:]]*$ ]] && answer=''; printf '%s' "$answer"; }
+no_change(){ say 'No changes made.'; }
 secret(){ local answer; read -r -s -p "$1: " answer </dev/tty || exit 1; printf '\n' >/dev/tty; printf '%s' "$answer"; }
 compose(){ env -u SUBSCRIPTION_URL -u METRICS_PASSWORD -u WEB_PUBLIC -u METRICS_USERNAME -u PROXY_CHECK_METHOD -u PROXY_CHECK_INTERVAL -u PROXY_TIMEOUT -u PROXY_STATUS_CHECK_URL -u PROXY_IP_CHECK_URL -u PROXY_DOWNLOAD_URL -u PROXY_DOWNLOAD_TIMEOUT -u SUBSCRIPTION_UPDATE_INTERVAL -u LOG_LEVEL -u XRAY_LOG_LEVEL docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$DIR/.env" "$@"; }
-health(){ local i; for ((i=0;i<60;i++)); do if curl -fsS --max-time 2 http://127.0.0.1:2112/health >/dev/null; then return; fi; sleep 2; done; echo 'Health check failed. Run docker compose logs in /opt/config-checker (redact secrets).' >&2; return 1; }
+health(){
+ local i
+ say 'Waiting for Xray Checker to become ready...'
+ for ((i=0;i<60;i++)); do
+   if curl -fs --noproxy '*' --max-time 2 http://127.0.0.1:2112/health >/dev/null 2>&1; then return 0; fi
+   sleep 2
+ done
+ echo 'Health check failed: Xray Checker did not respond. Inspect logs (redact secrets).' >&2
+ return 1
+}
 # Config-Checker v2.0 — manager identity (compatible with previous releases).
-VERSION=2.1.0
+VERSION=2.2.0
 SELF=${BASH_SOURCE[0]}
 LOCAL=/usr/local/bin/config-checker
 RAW=https://raw.githubusercontent.com/mmdkevin/Config-Checker/main/install.sh
@@ -169,15 +181,32 @@ write_native_assets(){
     if(document.getElementById('cc-language-button'))return;
     if(new URLSearchParams(location.search).get('hideHeader')==='true')return;
     const header=document.querySelector('header,.header,.page-header,.dashboard-header');
-    const themeButton=[...document.querySelectorAll('button')].find(e=>/theme|dark mode|light mode/i.test([e.id,e.className,e.title,e.getAttribute('aria-label'),e.getAttribute('x-on:click'),e.getAttribute('@click')].join(' ')));
-    const controls=themeButton?.parentElement||header?.querySelector('.header-controls,.header-actions,.controls,.actions')||header;
+    const buttons=[...(header||document).querySelectorAll('button')];
+    const signature=e=>[e.id,e.className,e.title,e.getAttribute('aria-label'),e.getAttribute('x-on:click'),e.getAttribute('@click'),e.getAttribute('onclick')].join(' ');
+    // Auto and theme are already in a native control group. Anchor to the actual
+    // button, not the header (which distributes its children with flex spacing).
+    const autoButton=buttons.find(e=>/^(auto|خودکار)$/i.test(e.textContent.trim())||/auto.?refresh/i.test(signature(e)));
+    let themeButton=buttons.find(e=>/theme|dark mode|light mode|toggle.?dark|پوسته/i.test(signature(e)));
+    if(!themeButton && autoButton){
+      const siblings=[...autoButton.parentElement.querySelectorAll('button')].filter(e=>e!==autoButton);
+      if(siblings.length===1)themeButton=siblings[0];
+    }
+    const anchor=themeButton||autoButton||buttons.at(-1);
     const button=document.createElement('button');button.type='button';button.id='cc-language-button';button.setAttribute('translate','no');
-    if(themeButton && typeof themeButton.className==='string') button.className=themeButton.className;
-    // Only the added control has inline styling; native styles remain untouched.
-    Object.assign(button.style,{fontFamily:'inherit',fontWeight:'600',fontSize:'12px',minWidth:'36px',minHeight:'32px',padding:'4px 8px',cursor:'pointer',direction:'ltr'});
-    if(!themeButton) Object.assign(button.style,{background:'var(--bg-secondary,transparent)',color:'var(--text-primary,currentColor)',border:'1px solid var(--border,#71717a)',borderRadius:'8px'});
-    if(controls) {if(themeButton)themeButton.insertAdjacentElement('beforebegin',button);else controls.append(button);}
-    else {Object.assign(button.style,{position:'fixed',top:'12px',right:'12px',zIndex:'100'});document.body.append(button);}
+    if(anchor && typeof anchor.className==='string') button.className=anchor.className;
+    Object.assign(button.style,{fontFamily:'inherit',fontWeight:'600',fontSize:'12px',minWidth:'36px',minHeight:'32px',padding:'4px 8px',cursor:'pointer',direction:'ltr',flex:'0 0 auto',marginInlineStart:'0',marginInlineEnd:'0'});
+    if(!anchor) Object.assign(button.style,{background:'var(--bg-secondary,transparent)',color:'var(--text-primary,currentColor)',border:'1px solid var(--border,#71717a)',borderRadius:'8px'});
+    if(anchor) {
+      anchor.insertAdjacentElement('afterend',button);
+      // Match existing spacing if the native group does not define a gap.
+      const parent=anchor.parentElement, style=getComputedStyle(parent);
+      if(!parseFloat(style.columnGap))button.style.marginInlineStart='8px';
+    } else if(header) {
+      // Never create a third direct child of a justify-between header.
+      const controls=header.querySelector('.header-controls,.header-actions,.controls,.actions');
+      if(controls)controls.append(button);
+      else return;
+    } else { return; }
     button.addEventListener('click',()=>{lang=lang==='fa'?'en':'fa';put(langKey,lang);apply();});
     if(firstTheme){
       firstTheme=false;
@@ -229,7 +258,10 @@ write_native_assets(){
 CC_NATIVE_JS
  chmod 644 "$DIR/custom/cc-native.js"
  # Ensure a public settings file exists; it must never contain credentials.
- brand_set footerMode "$(brand_get footerMode original)"
+ local footer_mode
+ footer_mode=$(brand_get footerMode hide)
+ [[ $footer_mode == custom ]] || footer_mode=hide
+ brand_set footerMode "$footer_mode"
 }
 # Inject only scripts into upstream HTML; never replace the dashboard template.
 patch_nginx(){
@@ -247,33 +279,55 @@ CC_NGINX_PY
  nginx -t
 }
 # The small settings file contains only public branding, never credentials.
-brand_set(){ printf '%s' "$2" | python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()) if p.exists() else {}; k=sys.argv[2]; v=sys.stdin.read(); d[k]=v; p.write_text(json.dumps(d,ensure_ascii=True)); j=p.parent/"custom/cc-brand.js"; j.write_text("window.CC_BRAND = "+json.dumps(d,ensure_ascii=True)+";\n"); j.chmod(0o644)' "$DIR/branding.json" "$1"; }
+brand_set(){ printf '%s' "$2" | python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()) if p.exists() else {}; k=sys.argv[2]; v=sys.stdin.read(); d[k]=v; data=json.dumps(d,ensure_ascii=True); j=p.parent/"custom/cc-brand.js"; js="window.CC_BRAND = "+data+";\n"; exec("if not p.exists() or p.read_text()!=data: p.write_text(data)\nif not j.exists() or j.read_text()!=js: j.write_text(js)"); j.chmod(0o644)' "$DIR/branding.json" "$1"; }
 brand_get(){ python3 -c 'import json,sys,pathlib; p=pathlib.Path(sys.argv[1]); print((json.loads(p.read_text()).get(sys.argv[2],sys.argv[3]) if p.exists() else sys.argv[3]),end="")' "$DIR/branding.json" "$1" "${2:-}"; }
 brand(){
- local choice val
- choice=$(ask 'Footer: 1=hide, 2=custom text, 3=original' 1)
+ local choice val current
+ current=$(brand_get footerMode hide)
+ choice=$(ask_edit 'Footer: 1=hide, 2=custom text' "$current") || return 1
+ [[ -n $choice ]] || { no_change; return 0; }
  case $choice in
- 1) brand_set footerMode hide;;
- 2) val=$(ask 'Footer text' 'Network Status'); brand_set footerText "$val"; brand_set footerMode custom;;
- 3) brand_set footerMode original;;
+ 1) [[ $current != hide ]] || { no_change; return 0; }; apply_change brand_set footerMode hide;;
+ 2) val=$(ask_edit 'Footer text' "$(brand_get footerText '')") || return 1
+    [[ -n $val ]] || { no_change; return 0; }
+    if [[ $current == custom && $val == "$(brand_get footerText '')" ]]; then no_change; return 0; fi
+    apply_change set_custom_footer "$val";;
  *) die 'Invalid footer choice.';; esac
 }
-# Backup managed files, and restore automatically on a failed health/security check.
+set_custom_footer(){ brand_set footerText "$1"; brand_set footerMode custom; }
+# Compare actual changes before touching the container. Appearance assets are bind-mounted.
 apply_change(){
  local backup rc=0 pid
  backup=$(mktemp -d /var/tmp/cc-change.XXXXXXXX)
  cp -a "$DIR/.env" "$DIR/compose.yml" "$DIR/custom" "$backup/"
  [[ ! -f $DIR/branding.json ]] || cp -a "$DIR/branding.json" "$backup/"
- ( set -Eeuo pipefail; "$@"; compose config --quiet; compose up -d --force-recreate --pull never; health; check_security; if [[ -f /etc/letsencrypt/live/$(cat "$DIR/domain")/fullchain.pem ]]; then verify_ui; fi ) &
+ ( set -Eeuo pipefail
+   "$@"
+   if ! cmp -s "$DIR/.env" "$backup/.env" || ! cmp -s "$DIR/compose.yml" "$backup/compose.yml"; then
+     compose config --quiet
+     touch "$backup/restart-attempted"
+     compose up -d --force-recreate --pull never
+     health; check_security
+   elif diff -qr "$DIR/custom" "$backup/custom" >/dev/null && { cmp -s "$DIR/branding.json" "$backup/branding.json" || [[ ! -e $DIR/branding.json && ! -e $backup/branding.json ]]; }; then
+     touch "$backup/no-change"; exit 0
+   fi
+   if [[ -f /etc/letsencrypt/live/$(cat "$DIR/domain")/fullchain.pem ]]; then verify_ui; fi
+ ) &
  pid=$!
  if wait "$pid"; then
-   rm -rf -- "$backup"; say 'Settings saved.'; return 0
+   if [[ -f $backup/no-change ]]; then no_change; else say 'Settings saved.'; fi
+   rm -rf -- "$backup"; return 0
  else rc=$?; fi
  echo 'Change failed. Restoring previous configuration.' >&2
  cp -a "$backup/.env" "$backup/compose.yml" "$DIR/"
- rm -rf "$DIR/custom"; cp -a "$backup/custom" "$DIR/custom"
+ # Restore files in place: replacing the bind-mounted directory would leave
+ # a running container looking at the old directory inode.
+ find "$DIR/custom" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+ cp -a "$backup/custom/." "$DIR/custom/"
  if [[ -f $backup/branding.json ]]; then cp -a "$backup/branding.json" "$DIR/"; else rm -f "$DIR/branding.json"; fi
- if compose up -d --force-recreate --pull never && health && check_security; then rm -rf -- "$backup"; else echo "Rollback needs attention. Backup: $backup" >&2; fi
+ if [[ ! -f $backup/restart-attempted ]]; then rm -rf -- "$backup"
+ elif compose up -d --force-recreate --pull never && health && check_security; then rm -rf -- "$backup"
+ else echo "Rollback needs attention. Backup: $backup" >&2; fi
  return "$rc"
 }
 # Migrate v1/v2 in place, keeping the image, credentials, domain and TLS.
@@ -307,7 +361,14 @@ CC_BRAND_PY
  write_native_assets
 }
 ensure_native(){
- [[ -f $DIR/.manager-native-v21 ]] && return 0
+ [[ -f $DIR/.manager-native-v22 ]] && return 0
+ if [[ -f $DIR/.manager-native-v21 ]]; then
+   confirm 'Apply v2.2 dashboard and manager fixes (keep existing settings)?' || return 1
+   apply_change write_native_assets || return 1
+   touch "$DIR/.manager-native-v22"
+   say 'v2.2 fixes applied.'
+   return 0
+ fi
  confirm 'Restore the original Xray Checker UI and add FA/EN? Keep current settings and SSL?' || return 1
  local backup pid rc=0
  [[ -f $SITE && -L $LINK && $(readlink -f "$LINK") == "$SITE" ]] || die 'Managed Nginx site missing. Inspect before migration.'
@@ -319,7 +380,7 @@ ensure_native(){
  pid=$!
  if wait "$pid"; then
    printf '%s\n' "$backup" > "$DIR/native-migration-backup"
-   touch "$DIR/.manager-native-v21"
+   touch "$DIR/.manager-native-v21" "$DIR/.manager-native-v22"
    local_command
    say 'Original dashboard restored. FA/EN assets installed.'
  else
@@ -454,10 +515,10 @@ install -d -m 0755 "$DIR/custom"
 chmod 600 "$DIR/.env"
 printf '%s\n' "$domain" > "$DIR/domain"
 printf '%s\n' "$email" > "$DIR/email"
-brand
+brand_set footerMode hide
 write_native_assets
 write_compose host
-touch "$DIR/.manager-native-v21"
+touch "$DIR/.manager-native-v21" "$DIR/.manager-native-v22"
 local_command
 say 'Starting checker'
 compose config --quiet
@@ -493,14 +554,16 @@ printf 'Dashboard: https://%s\nMetrics user: admin\nCredentials: %s/.env (root o
 if [[ $generated == true ]]; then printf 'Generated password stored in .env; not printed to terminal.\n'; fi
 
 }
-set_subscription(){ local val; val=$(secret 'New subscription URL (hidden)'); valid_url "$val" || die 'Invalid URL.'; apply_change env_set SUBSCRIPTION_URL "$val"; }
-set_password(){ local val; val=$(secret 'New password (blank = generate securely)'); [[ -n $val ]] || val=$(openssl rand -hex 24); valid_password "$val" || die 'At least 12 characters; no quote or backslash.'; apply_change env_set METRICS_PASSWORD "$val"; say "Credentials stored in $DIR/.env (root only)."; }
-set_username(){ local val; val=$(ask 'New username' "$(env_get METRICS_USERNAME admin)"); [[ $val =~ ^[a-zA-Z0-9_.-]{1,64}$ ]] || die 'Invalid username.'; apply_change env_set METRICS_USERNAME "$val"; }
-set_public(){ local val; val=$(ask 'Public dashboard without login? y/n' y); case $val in y|Y) val=true;; n|N) val=false;; *) die 'Answer y or n.';; esac; apply_change env_set WEB_PUBLIC "$val"; }
-set_number(){ local val; val=$(ask "$2 (seconds)" "$(env_get "$1" "$3")"); valid_num "$val" || die 'Enter a number between 1 and 86400.'; apply_change env_set "$1" "$val"; }
-set_method(){ local val; val=$(ask 'Check method (status/ip/download)' "$(env_get PROXY_CHECK_METHOD status)"); [[ $val == status || $val == ip || $val == download ]] || die 'Invalid check method.'; apply_change env_set PROXY_CHECK_METHOD "$val"; }
-set_title(){ local val; val=$(ask 'Dashboard title (type - to use subscription name)' "$(brand_get title -)"); [[ $val != - ]] || val=''; brand_set title "$val"; }
-set_theme(){ local val; val=$(ask 'Default theme (dark/light)' "$(brand_get theme dark)"); [[ $val == dark || $val == light ]] || die 'Invalid theme.'; brand_set theme "$val"; say 'Default applies to browsers without a saved theme.'; }
+# Empty input or an unchanged value does not save or recreate anything.
+set_env_changed(){ local key=$1 val=$2 default=${3:-}; if [[ $val == "$(env_get "$key" "$default")" ]]; then no_change; return 0; fi; apply_change env_set "$key" "$val"; }
+set_subscription(){ local val; val=$(secret 'New subscription URL (hidden; Enter = cancel)'); [[ -n $val ]] || { no_change; return 0; }; valid_url "$val" || die 'Invalid URL.'; set_env_changed SUBSCRIPTION_URL "$val"; }
+set_password(){ local val; val=$(secret 'New password (Enter = cancel)'); [[ -n $val ]] || { no_change; return 0; }; valid_password "$val" || die 'At least 12 characters; no quote or backslash.'; set_env_changed METRICS_PASSWORD "$val"; }
+set_username(){ local val; val=$(ask_edit 'New username' "$(env_get METRICS_USERNAME admin)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val =~ ^[a-zA-Z0-9_.-]{1,64}$ ]] || die 'Invalid username.'; set_env_changed METRICS_USERNAME "$val" admin; }
+set_public(){ local val current; current=$(env_get WEB_PUBLIC true); val=$(ask_edit 'Public dashboard without login? y/n' "$([[ $current == true ]] && echo y || echo n)"); [[ -n $val ]] || { no_change; return 0; }; case $val in y|Y) val=true;; n|N) val=false;; *) die 'Answer y or n.';; esac; set_env_changed WEB_PUBLIC "$val" true; }
+set_number(){ local val; val=$(ask_edit "$2 (seconds)" "$(env_get "$1" "$3")"); [[ -n $val ]] || { no_change; return 0; }; valid_num "$val" || die 'Enter a number between 1 and 86400.'; set_env_changed "$1" "$val" "$3"; }
+set_method(){ local val; val=$(ask_edit 'Check method (status/ip/download)' "$(env_get PROXY_CHECK_METHOD status)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val == status || $val == ip || $val == download ]] || die 'Invalid check method.'; set_env_changed PROXY_CHECK_METHOD "$val" status; }
+set_title(){ local val; val=$(ask_edit 'Dashboard title (type - to use subscription name)' "$(brand_get title -)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val != - ]] || val=''; [[ $val != "$(brand_get title '')" ]] || { no_change; return 0; }; apply_change brand_set title "$val"; }
+set_theme(){ local val; val=$(ask_edit 'Default theme (dark/light)' "$(brand_get theme dark)"); [[ -n $val ]] || { no_change; return 0; }; [[ $val == dark || $val == light ]] || die 'Invalid theme.'; [[ $val != "$(brand_get theme dark)" ]] || { no_change; return 0; }; apply_change brand_set theme "$val"; }
 ssl_email(){ local e; e=$(ask 'Email for Let’s Encrypt' "$(cat "$DIR/email" 2>/dev/null || true)"); valid_email "$e" || die 'Invalid email.'; printf '%s\n' "$e" > "$DIR/email"; }
 http_site(){ cat > "$SITE" <<NGINX
 server {
@@ -514,7 +577,7 @@ NGINX
 ssl_retry(){ [[ -f $SITE && -L $LINK ]] || die "Nginx site missing. Inspect partial installation before retrying."; domain=$(cat "$DIR/domain"); ssl_email; email=$(cat "$DIR/email"); enable_tls; verify_ui; }
 change_domain(){
  local old new save rc=0 config
- old=$(cat "$DIR/domain"); new=$(ask 'New domain (DNS must already point here)' "$old"); new=${new,,}; valid_domain "$new" || die 'Invalid domain.'; [[ $new != "$old" ]] || { echo 'No change.'; return; }
+ old=$(cat "$DIR/domain"); new=$(ask_edit 'New domain (DNS must already point here)' "$old"); [[ -n $new ]] || { no_change; return 0; }; new=${new,,}; valid_domain "$new" || die 'Invalid domain.'; [[ $new != "$old" ]] || { echo 'No change.'; return; }
  config=$(nginx -T 2>&1) || die 'Existing Nginx config invalid.'
  if awk -v d="$new" '$1=="server_name" {for(i=2;i<=NF;i++){v=$i; sub(/;$/, "", v); if(v==d) found=1}} END{exit !found}' <<< "$config"; then die 'Domain already exists in Nginx.'; fi
  ssl_email; email=$(cat "$DIR/email"); confirm 'Temporarily switch dashboard to new domain for certificate issuance?' || return 0
@@ -563,21 +626,21 @@ submenu(){ local section=$1 choice
  while true; do
   header "$section"
   case $section in
-   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\n0) Back\n';;
-   Subscription) printf '1) Change Subscription\n2) Refresh Interval\n0) Back\n';;
-   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\n0) Back\n';;
-   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\n0) Back\n';;
-   Monitoring) printf '1) Check Interval\n2) Check Method\n0) Back\n';;
-   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\n0) Back\n';;
+   Manage) printf '1) Subscription\n2) Dashboard\n3) SSL & Domain\n4) Restart\n5) Logs\nEnter) Back\n';;
+   Subscription) printf '1) Change Subscription\n2) Refresh Interval\nEnter) Back\n';;
+   Dashboard) printf '1) Change Username\n2) Change Password\n3) Public / Private\nEnter) Back\n';;
+   'SSL & Domain') printf '1) Change Domain\n2) Issue SSL\nEnter) Back\n';;
+   Monitoring) printf '1) Check Interval\n2) Check Method\nEnter) Back\n';;
+   Appearance) printf '1) Dashboard Title\n2) Footer Settings\n3) Default Theme\nEnter) Back\n';;
   esac
-  choice=$(ask 'Select an option') || return 0; [[ $choice != 0 ]] || return 0
+  choice=$(ask 'Select an option') || return 0; [[ -n $choice && $choice != 0 ]] || return 0
   case "$section:$choice" in
    Manage:1) submenu Subscription;; Manage:2) submenu Dashboard;; Manage:3) submenu 'SSL & Domain';; Manage:4) run_action restart_service;; Manage:5) run_action compose logs --tail=100;;
    Subscription:1) run_action set_subscription;; Subscription:2) run_action set_number SUBSCRIPTION_UPDATE_INTERVAL 'Refresh interval' 300;;
    Dashboard:1) run_action set_username;; Dashboard:2) run_action set_password;; Dashboard:3) run_action set_public;;
    'SSL & Domain:1') run_action change_domain;; 'SSL & Domain:2') run_action ssl_retry;;
    Monitoring:1) run_action set_number PROXY_CHECK_INTERVAL 'Check interval' 60;; Monitoring:2) run_action set_method;;
-   Appearance:1) run_action apply_change set_title;; Appearance:2) run_action apply_change brand;; Appearance:3) run_action apply_change set_theme;;
+   Appearance:1) run_action set_title;; Appearance:2) run_action brand;; Appearance:3) run_action set_theme;;
    *) echo 'Invalid option.'; wait_key;;
   esac
  done
@@ -589,13 +652,13 @@ menu(){ local choice state
    state=$(docker inspect -f '{{.State.Status}}' config-checker 2>/dev/null || echo unknown)
    printf 'Service: %s\nDomain: https://%s\n\n' "$state" "$(cat "$DIR/domain")"
   else printf 'Service: Not installed\n\n'; fi
-  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\n0) Exit\n'
+  printf '1) Install\n2) Uninstall\n3) Manage\n4) Monitoring\n5) Appearance\nEnter) Exit\n'
   choice=$(ask 'Select an option') || return 0
   case $choice in
    1) if installed; then echo 'Already installed. Use Manage or Monitoring.'; wait_key; else run_action install_service; fi;;
    2) run_action uninstall_service;;
    3|4|5) if need_install; then case $choice in 3) submenu Manage;; 4) submenu Monitoring;; 5) submenu Appearance;; esac; else wait_key; fi;;
-   0) return 0;; *) echo 'Invalid option.'; wait_key;;
+   0|'') return 0;; *) echo 'Invalid option.'; wait_key;;
   esac
  done
 }
@@ -608,5 +671,5 @@ if installed && [[ $MODE != uninstall && $MODE != --uninstall ]]; then
   local_command
 fi
 case $MODE in
- menu) menu;; install|--install) install_service;; uninstall|--uninstall) uninstall_service;; logs|--logs) need_install; compose logs --tail=100;; restart|--restart) need_install; restart_service;; --brand) need_install; apply_change brand;; --ssl) need_install; ssl_retry;; *) die 'Usage: config-checker [install|uninstall|logs|restart]';;
+ menu) menu;; install|--install) install_service;; uninstall|--uninstall) uninstall_service;; logs|--logs) need_install; compose logs --tail=100;; restart|--restart) need_install; restart_service;; --brand) need_install; brand;; --ssl) need_install; ssl_retry;; *) die 'Usage: config-checker [install|uninstall|logs|restart]';;
 esac
