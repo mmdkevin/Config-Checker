@@ -2,7 +2,9 @@
 
 # Config-Checker
 
-**مانیتورینگ کانفیگ‌ها و نمایش وضعیت سرورها | VPN Configuration Monitoring**
+**مانیتورینگ کانفیگ‌ها و نمایش وضعیت سرورها**
+
+**Self-hosted VPN Configuration Monitoring**
 
 ![Ubuntu / Debian](https://img.shields.io/badge/OS-Ubuntu%20%2F%20Debian-E95420?style=flat-square&logo=ubuntu&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
@@ -16,32 +18,34 @@
 <a id="fa"></a>
 <div dir="rtl" align="right">
 
-## معرفی
+<h2 dir="rtl" align="right">معرفی</h2>
 
-**Config-Checker** ابزاری برای راه‌اندازی یک داشبورد مانیتورینگ کانفیگ‌های VPN روی سرور شخصی است. کافی است یک لینک سابسکریپشن و یک دامنه داشته باشید؛ اسکریپت پیش‌نیازها را نصب می‌کند، کانفیگ‌ها را از اشتراک دریافت می‌کند و داشبورد را روی دامنه شما با HTTPS راه‌اندازی می‌کند.
+<p dir="rtl" align="right">این اسکریپت برای راه‌اندازی خودکار یک داشبورد تحت وب جهت بررسی وضعیت کانفیگ‌های ⁦VPN⁩ طراحی شده است. با وارد کردن لینک اشتراک، می‌توانید وضعیت آنلاین یا آفلاین بودن کانفیگ‌ها و تأخیر اتصال آن‌ها را در یک صفحه مشاهده کنید.</p>
 
-این ابزار به‌صورت دوره‌ای اتصال کانفیگ‌ها را بررسی می‌کند و وضعیت آنلاین یا آفلاین، تأخیر هر اتصال و میانگین تأخیر را نمایش می‌دهد. برای مدیران سرویس VPN مناسب است که می‌خواهند وضعیت سرورهای خود را از یک محل بررسی کنند یا صفحه وضعیت در اختیار کاربرانشان قرار دهند.
+<p dir="rtl" align="right">تمام مراحل نصب و تنظیم دامنه به‌صورت خودکار انجام می‌شوند و پس از نصب، مدیریت سرویس از طریق یک منوی ساده امکان‌پذیر است.</p>
 
-> این پروژه برای مانیتورینگ است؛ سرور VPN، پنل فروش یا کانفیگ جدید ایجاد نمی‌کند. نتیجه تست نیز مربوط به مسیر شبکه سرور مانیتورینگ است و ممکن است با تجربه کاربران در شبکه‌های دیگر متفاوت باشد.
+<blockquote dir="rtl"><p dir="rtl" align="right">نتیجه بررسی‌ها مربوط به مسیر شبکه سرور مانیتورینگ است و ممکن است با وضعیت اتصال کاربران در شبکه‌های دیگر متفاوت باشد.</p></blockquote>
 
-## امکانات
+<h2 dir="rtl" align="right">امکانات</h2>
 
-- نصب خودکار Docker، Docker Compose، Nginx و Certbot در صورت نیاز
-- اتصال دامنه، دریافت گواهی رایگان SSL و تنظیم تمدید آن
-- دریافت کانفیگ‌ها از یک لینک سابسکریپشن و بروزرسانی دوره‌ای اشتراک
-- نمایش وضعیت آنلاین و آفلاین، تأخیر اتصال و آمار کلی سرورها
-- جستجو، فیلتر و مرتب‌سازی کانفیگ‌ها در داشبورد
-- رابط فارسی و انگلیسی با دکمه تغییر زبان و حالت روشن و تاریک
-- انتخاب دسترسی عمومی یا خصوصی، همراه با محافظت از بخش Metrics
-- امکان تغییر عنوان داشبورد، فوتر و تم پیش‌فرض
-- منوی مدیریتی برای تغییر تنظیمات، راه‌اندازی مجدد، مشاهده لاگ و حذف سرویس
-- استفاده از Host Network در نصب جدید برای سازگاری بهتر با مسیرهای شبکه و کانفیگ‌های پشت CDN
+<ul dir="rtl">
+  <li dir="rtl" align="right">نصب خودکار ⁦Docker⁩، ⁦Docker Compose⁩، ⁦Nginx⁩ و ⁦Certbot⁩ در صورت نیاز</li>
+  <li dir="rtl" align="right">اتصال دامنه، دریافت گواهی رایگان ⁦SSL⁩ و تنظیم تمدید آن</li>
+  <li dir="rtl" align="right">دریافت کانفیگ‌ها از یک لینک سابسکریپشن و بروزرسانی دوره‌ای اشتراک</li>
+  <li dir="rtl" align="right">نمایش وضعیت آنلاین و آفلاین، تأخیر اتصال و آمار کلی سرورها</li>
+  <li dir="rtl" align="right">جستجو، فیلتر و مرتب‌سازی کانفیگ‌ها در داشبورد</li>
+  <li dir="rtl" align="right">رابط فارسی و انگلیسی با دکمه تغییر زبان و حالت روشن و تاریک</li>
+  <li dir="rtl" align="right">انتخاب دسترسی عمومی یا خصوصی، همراه با محافظت از بخش ⁦Metrics⁩</li>
+  <li dir="rtl" align="right">امکان تغییر عنوان داشبورد، فوتر و تم پیش‌فرض</li>
+  <li dir="rtl" align="right">منوی مدیریتی برای تغییر تنظیمات، راه‌اندازی مجدد، مشاهده لاگ و حذف سرویس</li>
+  <li dir="rtl" align="right">استفاده از ⁦Host Network⁩ در نصب جدید برای سازگاری بهتر با مسیرهای شبکه و کانفیگ‌های پشت ⁦CDN⁩</li>
+</ul>
 
 <a id="preview"></a>
 
-## نمای داشبورد
+<h2 dir="rtl" align="right">نمای داشبورد</h2>
 
-نمونه‌ای از داشبورد در حال اجرا؛ همه کانفیگ‌ها، وضعیت اتصال و تأخیر آن‌ها در یک صفحه نمایش داده می‌شوند.
+<p dir="rtl" align="right">نمونه‌ای از داشبورد در حال اجرا؛ همه کانفیگ‌ها، وضعیت اتصال و تأخیر آن‌ها در یک صفحه نمایش داده می‌شوند.</p>
 
 </div>
 
@@ -51,15 +55,17 @@
 
 <div dir="rtl" align="right">
 
-## پیش‌نیازها
+<h2 dir="rtl" align="right">پیش‌نیازها</h2>
 
-- یک VPS با سیستم‌عامل Ubuntu یا Debian و دسترسی root
-- یک دامنه یا زیردامنه که به IP عمومی VPS اشاره کند
-- یک لینک سابسکریپشن معتبر و قابل دسترسی از سرور
-- دسترسی اینترنتی سرور برای دانلود پیش‌نیازها، دریافت اشتراک و انجام تست‌ها
-- دسترسی ورودی به پورت‌های TCP شماره ۸۰ و ۴۴۳ برای وب و صدور SSL؛ پورت ۲۱۱۲ نیز نباید قبلاً اشغال شده باشد
+<ul dir="rtl">
+  <li dir="rtl" align="right">یک ⁦VPS⁩ با سیستم‌عامل ⁦Ubuntu⁩ یا ⁦Debian⁩ و دسترسی ⁦root⁩</li>
+  <li dir="rtl" align="right">یک دامنه یا زیردامنه که به ⁦IP⁩ عمومی ⁦VPS⁩ اشاره کند</li>
+  <li dir="rtl" align="right">یک لینک سابسکریپشن معتبر و قابل دسترسی از سرور</li>
+  <li dir="rtl" align="right">دسترسی اینترنتی سرور برای دانلود پیش‌نیازها، دریافت اشتراک و انجام تست‌ها</li>
+  <li dir="rtl" align="right">دسترسی ورودی به پورت‌های ⁦TCP⁩ شماره ۸۰ و ۴۴۳ برای وب و صدور ⁦SSL⁩؛ پورت ۲۱۱۲ نیز نباید قبلاً اشغال شده باشد</li>
+</ul>
 
-پیش از نصب، در پنل DNS یک رکورد نوع A بسازید و آن را به IPv4 سرور وصل کنید. برای مثال:
+<p dir="rtl" align="right">پیش از نصب، در پنل ⁦DNS⁩ یک رکورد نوع ⁦A⁩ بسازید و آن را به ⁦IPv4⁩ سرور وصل کنید. برای مثال:</p>
 
 </div>
 
@@ -73,11 +79,11 @@
 
 <div dir="rtl" align="right">
 
-در این مثال، آدرس داشبورد `status.example.com` خواهد بود. هنگام صدور SSL باید دامنه از اینترنت به سرور برسد. اگر از CDN استفاده می‌کنید، مطمئن شوید درخواست‌های اعتبارسنجی گواهی به سرور منتقل می‌شوند.
+<p dir="rtl" align="right">در این مثال، آدرس داشبورد <code>⁦status.example.com⁩</code> خواهد بود. هنگام صدور ⁦SSL⁩ باید دامنه از اینترنت به سرور برسد. اگر از ⁦CDN⁩ استفاده می‌کنید، مطمئن شوید درخواست‌های اعتبارسنجی گواهی به سرور منتقل می‌شوند.</p>
 
-## نصب سریع
+<h2 dir="rtl" align="right">نصب سریع</h2>
 
-ابتدا با کاربر root از طریق SSH وارد VPS شوید. اگر ابزار curl نصب نیست، ابتدا دستور زیر را اجرا کنید:
+<p dir="rtl" align="right">ابتدا با کاربر ⁦root⁩ از طریق ⁦SSH⁩ وارد ⁦VPS⁩ شوید. اگر ابزار ⁦curl⁩ نصب نیست، ابتدا دستور زیر را اجرا کنید:</p>
 
 </div>
 
@@ -87,7 +93,7 @@ apt-get update && apt-get install -y curl ca-certificates
 
 <div dir="rtl" align="right">
 
-سپس دستور نصب را اجرا کنید:
+<p dir="rtl" align="right">سپس دستور نصب را اجرا کنید:</p>
 
 </div>
 
@@ -97,17 +103,22 @@ bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main
 
 <div dir="rtl" align="right">
 
-پس از نمایش منو، گزینه **1) Install** را انتخاب کنید. اسکریپت اطلاعات زیر را از شما می‌پرسد:
+<p dir="rtl" align="right">پس از نمایش منو، گزینه <strong>⁦1⁩) ⁦Install⁩</strong> را انتخاب کنید. اسکریپت اطلاعات زیر را از شما می‌پرسد:</p>
 
-| سؤال هنگام نصب | توضیح |
-| --- | --- |
-| Dashboard domain | دامنه یا زیردامنه؛ بدون پیشوند HTTPS و بدون مسیر اضافی |
-| Subscription URL | لینک کامل سابسکریپشن؛ هنگام تایپ نمایش داده نمی‌شود |
-| Metrics password | رمز دلخواه با حداقل ۱۲ کاراکتر؛ برای ساخت رمز تصادفی Enter بزنید. از کوتیشن تکی و بک‌اسلش استفاده نکنید. |
-| Email for Let’s Encrypt | ایمیل برای ثبت گواهی SSL |
-| Public dashboard without login? | گزینه y برای داشبورد عمومی و n برای داشبورد خصوصی؛ پیش‌فرض y است |
+<table>
+  <thead>
+    <tr><th dir="rtl" align="right">سؤال هنگام نصب</th><th dir="rtl" align="right">توضیح</th></tr>
+  </thead>
+  <tbody>
+    <tr><td dir="ltr" align="left">⁦Dashboard domain⁩</td><td dir="rtl" align="right">دامنه یا زیردامنه؛ بدون پیشوند ⁦HTTPS⁩ و بدون مسیر اضافی</td></tr>
+    <tr><td dir="ltr" align="left">⁦Subscription URL⁩</td><td dir="rtl" align="right">لینک کامل سابسکریپشن؛ هنگام تایپ نمایش داده نمی‌شود</td></tr>
+    <tr><td dir="ltr" align="left">⁦Metrics password⁩</td><td dir="rtl" align="right">رمز دلخواه با حداقل ۱۲ کاراکتر؛ برای ساخت رمز تصادفی ⁦Enter⁩ بزنید. از کوتیشن تکی و بک‌اسلش استفاده نکنید.</td></tr>
+    <tr><td dir="ltr" align="left">⁦Email for Let⁩’⁦s Encrypt⁩</td><td dir="rtl" align="right">ایمیل برای ثبت گواهی ⁦SSL⁩</td></tr>
+    <tr><td dir="ltr" align="left">⁦Public dashboard without login?⁩</td><td dir="rtl" align="right">گزینه ⁦y⁩ برای داشبورد عمومی و ⁦n⁩ برای داشبورد خصوصی؛ پیش‌فرض ⁦y⁩ است</td></tr>
+  </tbody>
+</table>
 
-پس از وارد کردن اطلاعات، اسکریپت مراحل نصب، اجرای سرویس، تنظیم Nginx، دریافت SSL و بررسی سلامت را انجام می‌دهد. اگر نصب موفق باشد، آدرس داشبورد در انتها نمایش داده می‌شود.
+<p dir="rtl" align="right">پس از وارد کردن اطلاعات، اسکریپت مراحل نصب، اجرای سرویس، تنظیم ⁦Nginx⁩، دریافت ⁦SSL⁩ و بررسی سلامت را انجام می‌دهد. اگر نصب موفق باشد، آدرس داشبورد در انتها نمایش داده می‌شود.</p>
 
 </div>
 
@@ -117,11 +128,11 @@ https://status.example.com
 
 <div dir="rtl" align="right">
 
-نام کاربری اولیه `admin` است. در حالت خصوصی، برای ورود به داشبورد به نام کاربری و رمز تعیین‌شده نیاز دارید. در حالت عمومی، کاربران می‌توانند صفحه وضعیت را بدون ورود ببینند، اما Metrics همچنان محافظت می‌شود. رمز تولیدشده در فایل تنظیمات خصوصی سرور ذخیره می‌شود و در ترمینال چاپ نمی‌شود.
+<p dir="rtl" align="right">نام کاربری اولیه <code>⁦admin⁩</code> است. در حالت خصوصی، برای ورود به داشبورد به نام کاربری و رمز تعیین‌شده نیاز دارید. در حالت عمومی، کاربران می‌توانند صفحه وضعیت را بدون ورود ببینند، اما ⁦Metrics⁩ همچنان محافظت می‌شود. رمز تولیدشده در فایل تنظیمات خصوصی سرور ذخیره می‌شود و در ترمینال چاپ نمی‌شود.</p>
 
-## مدیریت سرویس
+<h2 dir="rtl" align="right">مدیریت سرویس</h2>
 
-پس از نصب، برای ورود مجدد به منو نیازی به اجرای لینک گیت‌هاب نیست. کافی است دستور زیر را با دسترسی root اجرا کنید:
+<p dir="rtl" align="right">پس از نصب، برای ورود مجدد به منو نیازی به اجرای لینک گیت‌هاب نیست. کافی است دستور زیر را با دسترسی ⁦root⁩ اجرا کنید:</p>
 
 </div>
 
@@ -141,46 +152,58 @@ Select an option (Enter to exit):
 
 <div dir="rtl" align="right">
 
-### منوی مدیریت
+<h3 dir="rtl" align="right">منوی مدیریت</h3>
 
-| بخش | کاربرد |
-| --- | --- |
-| Install | نصب اولیه سرویس |
-| Uninstall | حذف سرویس و تنظیمات اختصاصی آن با تأیید کاربر |
-| Manage → Subscription | تغییر لینک اشتراک و فاصله بروزرسانی آن |
-| Manage → Dashboard | تغییر نام کاربری، رمز و دسترسی عمومی یا خصوصی |
-| Manage → SSL & Domain | تغییر دامنه یا تلاش مجدد برای دریافت SSL |
-| Manage → Restart | راه‌اندازی مجدد سرویس |
-| Manage → Logs | مشاهده ۱۰۰ خط آخر لاگ |
-| Monitoring | تغییر فاصله زمانی بررسی و روش تست کانفیگ‌ها |
-| Appearance | تغییر عنوان، فوتر و تم پیش‌فرض داشبورد |
+<table>
+  <thead>
+    <tr><th dir="rtl" align="right">بخش</th><th dir="rtl" align="right">کاربرد</th></tr>
+  </thead>
+  <tbody>
+    <tr><td dir="ltr" align="left">⁦Install⁩</td><td dir="rtl" align="right">نصب اولیه سرویس</td></tr>
+    <tr><td dir="ltr" align="left">⁦Uninstall⁩</td><td dir="rtl" align="right">حذف سرویس و تنظیمات اختصاصی آن با تأیید کاربر</td></tr>
+    <tr><td dir="ltr" align="left">⁦Manage → Subscription⁩</td><td dir="rtl" align="right">تغییر لینک اشتراک و فاصله بروزرسانی آن</td></tr>
+    <tr><td dir="ltr" align="left">⁦Manage → Dashboard⁩</td><td dir="rtl" align="right">تغییر نام کاربری، رمز و دسترسی عمومی یا خصوصی</td></tr>
+    <tr><td dir="ltr" align="left">⁦Manage → SSL⁩ &⁦amp; Domain⁩</td><td dir="rtl" align="right">تغییر دامنه یا تلاش مجدد برای دریافت ⁦SSL⁩</td></tr>
+    <tr><td dir="ltr" align="left">⁦Manage → Restart⁩</td><td dir="rtl" align="right">راه‌اندازی مجدد سرویس</td></tr>
+    <tr><td dir="ltr" align="left">⁦Manage → Logs⁩</td><td dir="rtl" align="right">مشاهده ۱۰۰ خط آخر لاگ</td></tr>
+    <tr><td dir="ltr" align="left">⁦Monitoring⁩</td><td dir="rtl" align="right">تغییر فاصله زمانی بررسی و روش تست کانفیگ‌ها</td></tr>
+    <tr><td dir="ltr" align="left">⁦Appearance⁩</td><td dir="rtl" align="right">تغییر عنوان، فوتر و تم پیش‌فرض داشبورد</td></tr>
+  </tbody>
+</table>
 
-در زیرمنوها با Enter به منوی قبلی برمی‌گردید. در پرسش‌های مربوط به ویرایش تنظیمات نیز ورودی خالی به معنی انصراف است؛ مقادیر بدون تغییر نباید باعث ذخیره مجدد یا راه‌اندازی مجدد کانتینر شوند.
+<p dir="rtl" align="right">در زیرمنوها با ⁦Enter⁩ به منوی قبلی برمی‌گردید. در پرسش‌های مربوط به ویرایش تنظیمات نیز ورودی خالی به معنی انصراف است؛ مقادیر بدون تغییر نباید باعث ذخیره مجدد یا راه‌اندازی مجدد کانتینر شوند.</p>
 
-### تنظیمات مانیتورینگ
+<h3 dir="rtl" align="right">تنظیمات مانیتورینگ</h3>
 
-| گزینه | مقدار پیش‌فرض |
-| --- | --- |
-| Check Interval | ۶۰ ثانیه؛ فاصله بررسی اتصال کانفیگ‌ها |
-| Refresh Interval | ۳۰۰ ثانیه؛ فاصله دریافت مجدد اشتراک |
-| Check Method | status |
-| Timeout | ۱۰ ثانیه؛ در این نسخه از منو قابل تغییر نیست |
+<table>
+  <thead>
+    <tr><th dir="rtl" align="right">گزینه</th><th dir="rtl" align="right">مقدار پیش‌فرض</th></tr>
+  </thead>
+  <tbody>
+    <tr><td dir="ltr" align="left">⁦Check Interval⁩</td><td dir="rtl" align="right">۶۰ ثانیه؛ فاصله بررسی اتصال کانفیگ‌ها</td></tr>
+    <tr><td dir="ltr" align="left">⁦Refresh Interval⁩</td><td dir="rtl" align="right">۳۰۰ ثانیه؛ فاصله دریافت مجدد اشتراک</td></tr>
+    <tr><td dir="ltr" align="left">⁦Check Method⁩</td><td dir="ltr" align="left">⁦status⁩</td></tr>
+    <tr><td dir="ltr" align="left">⁦Timeout⁩</td><td dir="rtl" align="right">۱۰ ثانیه؛ در این نسخه از منو قابل تغییر نیست</td></tr>
+  </tbody>
+</table>
 
-سه روش بررسی اتصال قابل انتخاب است:
+<p dir="rtl" align="right">سه روش بررسی اتصال قابل انتخاب است:</p>
 
-- **status:** ارسال درخواست HTTP از مسیر کانفیگ و بررسی پاسخ؛ گزینه پیش‌فرض برای مانیتورینگ معمولی.
-- **ip:** بررسی IP خروجی اتصال.
-- **download:** آزمایش اتصال با دانلود فایل؛ ممکن است مصرف ترافیک بیشتری داشته باشد.
+<ul dir="rtl">
+  <li dir="rtl" align="right"><strong>⁦status⁩:</strong> ارسال درخواست ⁦HTTP⁩ از مسیر کانفیگ و بررسی پاسخ؛ گزینه پیش‌فرض برای مانیتورینگ معمولی.</li>
+  <li dir="rtl" align="right"><strong>⁦ip⁩:</strong> بررسی ⁦IP⁩ خروجی اتصال.</li>
+  <li dir="rtl" align="right"><strong>⁦download⁩:</strong> آزمایش اتصال با دانلود فایل؛ ممکن است مصرف ترافیک بیشتری داشته باشد.</li>
+</ul>
 
-عدد تأخیر داشبورد حاصل تست اتصال از سرور مانیتورینگ است، نه پینگ ICMP مستقیم به IP سرور.
+<p dir="rtl" align="right">عدد تأخیر داشبورد حاصل تست اتصال از سرور مانیتورینگ است، نه پینگ ⁦ICMP⁩ مستقیم به ⁦IP⁩ سرور.</p>
 
-### شخصی‌سازی داشبورد
+<h3 dir="rtl" align="right">شخصی‌سازی داشبورد</h3>
 
-در منوی Appearance می‌توانید عنوان، متن فوتر و تم پیش‌فرض را تغییر دهید. فوتر در نصب جدید به‌صورت پیش‌فرض مخفی است و در صورت نیاز می‌توانید متن دلخواه خود را قرار دهید. تم انتخابی قبلی کاربر در مرورگر ممکن است بر تم پیش‌فرض اولویت داشته باشد. زبان داشبورد نیز با دکمه FA/EN در بالای صفحه تغییر می‌کند و انتخاب زبان در مرورگر ذخیره می‌شود.
+<p dir="rtl" align="right">در منوی ⁦Appearance⁩ می‌توانید عنوان، متن فوتر و تم پیش‌فرض را تغییر دهید. فوتر در نصب جدید به‌صورت پیش‌فرض مخفی است و در صورت نیاز می‌توانید متن دلخواه خود را قرار دهید. تم انتخابی قبلی کاربر در مرورگر ممکن است بر تم پیش‌فرض اولویت داشته باشد. زبان داشبورد نیز با دکمه ⁦FA/EN⁩ در بالای صفحه تغییر می‌کند و انتخاب زبان در مرورگر ذخیره می‌شود.</p>
 
-## بروزرسانی اسکریپت مدیریتی
+<h2 dir="rtl" align="right">بروزرسانی اسکریپت مدیریتی</h2>
 
-برای دریافت آخرین نسخه منتشرشده اسکریپت، همان دستور نصب را مجدداً اجرا کنید:
+<p dir="rtl" align="right">برای دریافت آخرین نسخه منتشرشده اسکریپت، همان دستور نصب را مجدداً اجرا کنید:</p>
 
 </div>
 
@@ -190,11 +213,11 @@ bash <(curl -fsSL https://raw.githubusercontent.com/mmdkevin/Config-Checker/main
 
 <div dir="rtl" align="right">
 
-در نصب‌های مدیریت‌شده، اسکریپت نصب قبلی را تشخیص می‌دهد و در صورت نیاز و پس از تأیید شما، مهاجرت پشتیبانی‌شده را انجام می‌دهد. نیازی نیست ابتدا سرویس را حذف کنید یا دوباره گزینه Install را بزنید. این دستور لزوماً ایمیج Docker را بروزرسانی نمی‌کند؛ بهتر است پیش از تغییر نسخه از تنظیمات مهم خود نسخه پشتیبان تهیه کنید.
+<p dir="rtl" align="right">در نصب‌های مدیریت‌شده، اسکریپت نصب قبلی را تشخیص می‌دهد و در صورت نیاز و پس از تأیید شما، مهاجرت پشتیبانی‌شده را انجام می‌دهد. نیازی نیست ابتدا سرویس را حذف کنید یا دوباره گزینه ⁦Install⁩ را بزنید. این دستور لزوماً ایمیج ⁦Docker⁩ را بروزرسانی نمی‌کند؛ بهتر است پیش از تغییر نسخه از تنظیمات مهم خود نسخه پشتیبان تهیه کنید.</p>
 
-## رفع مشکلات رایج
+<h2 dir="rtl" align="right">رفع مشکلات رایج</h2>
 
-اگر داشبورد باز نمی‌شود، ابتدا از منوی Manage → Logs استفاده کنید یا دستورات زیر را اجرا کنید:
+<p dir="rtl" align="right">اگر داشبورد باز نمی‌شود، ابتدا از منوی ⁦Manage → Logs⁩ استفاده کنید یا دستورات زیر را اجرا کنید:</p>
 
 </div>
 
@@ -206,9 +229,9 @@ nginx -t
 
 <div dir="rtl" align="right">
 
-پاسخ `OK` از مسیر health نشانه پاسخ‌گویی سرویس محلی است. اگر خطای دریافت اشتراک دارید، اعتبار لینک و دسترسی VPS به آن را بررسی کنید. اگر SSL صادر نشد، تنظیمات DNS و دسترسی پورت ۸۰ را بررسی کرده و از Manage → SSL & Domain → Issue SSL دوباره تلاش کنید. اگر کانفیگ در برنامه کاربر متصل است ولی در داشبورد آفلاین دیده می‌شود، مسیر شبکه و دسترسی سرور مانیتورینگ به مقصد را بررسی کنید.
+<p dir="rtl" align="right">پاسخ <code>⁦OK⁩</code> از مسیر ⁦health⁩ نشانه پاسخ‌گویی سرویس محلی است. اگر خطای دریافت اشتراک دارید، اعتبار لینک و دسترسی ⁦VPS⁩ به آن را بررسی کنید. اگر ⁦SSL⁩ صادر نشد، تنظیمات ⁦DNS⁩ و دسترسی پورت ۸۰ را بررسی کرده و از ⁦Manage → SSL⁩ &⁦amp; Domain → Issue SSL⁩ دوباره تلاش کنید. اگر کانفیگ در برنامه کاربر متصل است ولی در داشبورد آفلاین دیده می‌شود، مسیر شبکه و دسترسی سرور مانیتورینگ به مقصد را بررسی کنید.</p>
 
-## حذف سرویس
+<h2 dir="rtl" align="right">حذف سرویس</h2>
 
 </div>
 
@@ -218,16 +241,16 @@ config-checker uninstall
 
 <div dir="rtl" align="right">
 
-یا گزینه Uninstall را از منوی اصلی انتخاب کنید. حذف نیازمند تأیید شماست و تنظیمات، اشتراک و کانتینر پروژه را حذف می‌کند. حذف گواهی SSL و ایمیج Docker جداگانه پرسیده می‌شود. ابزارهای مشترک سیستم مانند Docker، Nginx و Certbot و رکورد DNS شما حذف نمی‌شوند.
+<p dir="rtl" align="right">یا گزینه ⁦Uninstall⁩ را از منوی اصلی انتخاب کنید. حذف نیازمند تأیید شماست و تنظیمات، اشتراک و کانتینر پروژه را حذف می‌کند. حذف گواهی ⁦SSL⁩ و ایمیج ⁦Docker⁩ جداگانه پرسیده می‌شود. ابزارهای مشترک سیستم مانند ⁦Docker⁩، ⁦Nginx⁩ و ⁦Certbot⁩ و رکورد ⁦DNS⁩ شما حذف نمی‌شوند.</p>
 
-> اطلاعات محرمانه در `/opt/config-checker/.env` ذخیره می‌شوند. هنگام اشتراک‌گذاری لاگ‌ها، لینک اشتراک، توکن‌ها و رمز عبور را مخفی کنید.
+<blockquote dir="rtl"><p dir="rtl" align="right">اطلاعات محرمانه در <code>⁦/opt/config-checker/.env⁩</code> ذخیره می‌شوند. هنگام اشتراک‌گذاری لاگ‌ها، لینک اشتراک، توکن‌ها و رمز عبور را مخفی کنید.</p></blockquote>
 
 </div>
 
 ---
 
 <a id="en"></a>
-<div align="center">
+<div dir="ltr" align="center">
 
 # English Guide
 
@@ -237,11 +260,11 @@ config-checker uninstall
 
 ## Overview
 
-**Config-Checker** sets up a self-hosted dashboard for monitoring VPN configurations. Provide a subscription URL and a domain, and the installer sets up the required services, loads configurations from your subscription, and publishes the dashboard over HTTPS.
+Config-Checker automates the setup of a self-hosted web dashboard for monitoring VPN configurations. Provide a subscription URL to view online/offline status and connection latency in one place.
 
-It periodically checks connectivity and displays online/offline status, per-configuration latency, and aggregate statistics. It is intended for VPN service operators who want a central monitoring page or a public status page for their users.
+Installation and domain setup are automated, and the service can be managed through a simple interactive menu.
 
-> This is a monitoring tool, not a VPN server or a subscription management panel. Results reflect the monitoring VPS's network path and may differ from users' actual connectivity.
+> Results reflect the monitoring VPS's network path and may differ from users' connectivity on other networks.
 
 ## Features
 
